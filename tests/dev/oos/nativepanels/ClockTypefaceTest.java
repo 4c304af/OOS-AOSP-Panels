@@ -54,24 +54,35 @@ public class ClockTypefaceTest {
     assertFalse(ClockTypeface.apply(clock));
   }
 
-  @Test public void qsClockUsesAospTrackingWithoutChangingTextSizeOrLayout() {
-    TextView clock = new TextView(RuntimeEnvironment.getApplication());
-    clock.setTypeface(Typeface.create("serif", Typeface.ITALIC));
-    clock.setText("12:34");
-    clock.setTextSize(14f * 2.57f);
-    clock.setLetterSpacing(.12f);
-    var params = new android.widget.FrameLayout.LayoutParams(200, 48);
-    clock.setLayoutParams(params);
-    float textSize = clock.getTextSize();
+  @Test public void bothQsClockRolesUseAospTrackingWithoutChangingTextSizeOrLayout() {
+    for (boolean compact : new boolean[]{false, true}) {
+      TextView clock = new TextView(RuntimeEnvironment.getApplication());
+      clock.setTypeface(Typeface.create("serif", Typeface.ITALIC));
+      clock.setText("12:34");
+      clock.setTextSize(14f * 2.57f);
+      clock.setLetterSpacing(.12f);
+      clock.setPadding(3, 5, 7, 11);
+      var params = new android.widget.FrameLayout.LayoutParams(200, 48);
+      clock.setLayoutParams(params);
+      int[] clicks = {0};
+      clock.setOnClickListener(view -> clicks[0]++);
+      float textSize = clock.getTextSize();
 
-    assertTrue(ClockTypeface.applyQs(clock));
-    assertEquals(400, clock.getTypeface().getWeight());
-    assertFalse(clock.getTypeface().isItalic());
-    assertEquals(.01f, clock.getLetterSpacing(), 0f);
-    assertEquals(textSize, clock.getTextSize(), 0f);
-    assertSame(params, clock.getLayoutParams());
-    assertEquals("12:34", clock.getText().toString());
-    assertFalse(ClockTypeface.applyQs(clock));
+      assertTrue(compact ? ClockTypeface.applyQsCompact(clock) : ClockTypeface.applyQs(clock));
+      assertEquals(400, clock.getTypeface().getWeight());
+      assertFalse(clock.getTypeface().isItalic());
+      assertEquals(.01f, clock.getLetterSpacing(), 0f);
+      assertEquals(textSize, clock.getTextSize(), 0f);
+      assertEquals(3, clock.getPaddingLeft());
+      assertEquals(5, clock.getPaddingTop());
+      assertEquals(7, clock.getPaddingRight());
+      assertEquals(11, clock.getPaddingBottom());
+      assertSame(params, clock.getLayoutParams());
+      assertEquals("12:34", clock.getText().toString());
+      assertTrue(clock.performClick());
+      assertEquals(1, clicks[0]);
+      assertFalse(compact ? ClockTypeface.applyQsCompact(clock) : ClockTypeface.applyQs(clock));
+    }
   }
 
   @Test public void statusClockKeepsItsNativeTracking() {
@@ -79,11 +90,48 @@ public class ClockTypefaceTest {
     clock.setLetterSpacing(.03f);
     ClockTypeface.apply(clock);
     assertEquals(.03f, clock.getLetterSpacing(), 0f);
+    clock.setLetterSpacing(.07f);
+    assertFalse(ClockTypeface.apply(clock));
+    assertEquals(.07f, clock.getLetterSpacing(), 0f);
   }
 
-  @Test public void everyClockDigitMatchesTheMediumWeightBatteryOutline() {
+  @Test public void clockRolesKeepIndependentFacesAndAreIdempotentWhenSwitching() {
+    TextView status = new TextView(RuntimeEnvironment.getApplication());
+    status.setLetterSpacing(.03f);
+    TextView expanded = new TextView(status.getContext());
+    TextView compact = new TextView(status.getContext());
+    compact.setLetterSpacing(.12f);
+    assertTrue(ClockTypeface.apply(status));
+    assertTrue(ClockTypeface.applyQs(expanded));
+    assertTrue(ClockTypeface.applyQsCompact(compact));
+    Typeface statusFace = status.getTypeface(), expandedFace = expanded.getTypeface();
+    assertNotEquals(statusFace, expandedFace);
+    assertSame(statusFace, compact.getTypeface());
+    assertEquals(.03f, status.getLetterSpacing(), 0f);
+    assertEquals(.01f, compact.getLetterSpacing(), 0f);
+    assertFalse(ClockTypeface.apply(status));
+    assertFalse(ClockTypeface.applyQs(expanded));
+    assertFalse(ClockTypeface.applyQsCompact(compact));
+
+    for (TextView clock : new TextView[]{status, expanded, compact}) {
+      ClockTypeface.apply(clock);
+      assertSame(statusFace, clock.getTypeface());
+      assertFalse(ClockTypeface.apply(clock));
+      assertTrue(ClockTypeface.applyQs(clock));
+      assertSame(expandedFace, clock.getTypeface());
+      assertFalse(ClockTypeface.applyQs(clock));
+      assertTrue(ClockTypeface.applyQsCompact(clock));
+      assertSame(statusFace, clock.getTypeface());
+      assertEquals(.01f, clock.getLetterSpacing(), 0f);
+      assertFalse(ClockTypeface.applyQsCompact(clock));
+      assertFalse(ClockTypeface.apply(clock));
+      assertEquals(.01f, clock.getLetterSpacing(), 0f);
+    }
+  }
+
+  @Test public void everyExpandedClockDigitKeepsTheMediumWeightBatteryOutline() {
     TextView clock = new TextView(RuntimeEnvironment.getApplication());
-    ClockTypeface.apply(clock);
+    ClockTypeface.applyQs(clock);
     android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
     paint.setTypeface(clock.getTypeface());
     paint.setTextSize(1300f);
@@ -123,6 +171,50 @@ public class ClockTypefaceTest {
     assertEquals("Clock contours must match the battery: " + mismatch, "", mismatch.toString());
   }
 
+  @Test public void everyStatusClockDigitMatchesTheRawBatteryAndIsHeavierAtTheSameHeight() {
+    TextView status = new TextView(RuntimeEnvironment.getApplication());
+    TextView expanded = new TextView(status.getContext());
+    ClockTypeface.apply(status);
+    ClockTypeface.applyQs(expanded);
+    android.graphics.Paint statusPaint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+    android.graphics.Paint expandedPaint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+    statusPaint.setTypeface(status.getTypeface());
+    expandedPaint.setTypeface(expanded.getTypeface());
+    for (android.graphics.Paint paint : new android.graphics.Paint[]{statusPaint, expandedPaint}) {
+      paint.setTextSize(1300f);
+      paint.setHinting(android.graphics.Paint.HINTING_OFF);
+      paint.setSubpixelText(true);
+    }
+    for (int digit = 0; digit < 10; digit++) {
+      String text = Integer.toString(digit);
+      android.graphics.Path actual = new android.graphics.Path(), qs = new android.graphics.Path();
+      statusPaint.getTextPath(text, 0, 1, 0f, 0f, actual);
+      expandedPaint.getTextPath(text, 0, 1, 0f, 0f, qs);
+      android.graphics.Path original = androidx.core.graphics.PathParser.createPathFromPathData(
+          BatteryDigitGlyphsTest.PATHS[digit]);
+      int[] a = normalized(actual), b = normalized(original);
+      int intersection = 0, union = 0, outsideTolerance = 0;
+      for (int i = 0; i < a.length; i++) {
+        boolean ai = android.graphics.Color.alpha(a[i]) > 127;
+        boolean bi = android.graphics.Color.alpha(b[i]) > 127;
+        if (ai || bi) union++;
+        if (ai && bi) intersection++;
+        if (ai && !neighborInk(b, i)) outsideTolerance++;
+        if (bi && !neighborInk(a, i)) outsideTolerance++;
+      }
+      float match = union == 0 ? 0 : intersection / (float)union;
+      assertTrue("Status digit " + digit + " must match the raw battery contour: " + match,
+          match >= .97f && outsideTolerance <= union * .003f);
+      int weightRange = ink(b) - ink(normalized(inset(original, .6f)));
+      assertTrue("Reference weights must differ for digit " + digit, weightRange > 0);
+      // Both paths are fitted to the same 180px cap height; larger text cannot
+      // conceal an accidentally shared light face in the status bar.
+      float weightGain = (ink(a) - ink(normalized(qs))) / (float)weightRange;
+      assertTrue("Status digit " + digit + " must be visibly heavier than expanded QS: " + weightGain,
+          weightGain > .35f);
+    }
+  }
+
   private static android.graphics.Path inset(android.graphics.Path original, float strokeWidth) {
     android.graphics.Path result = new android.graphics.Path();
     assertTrue(result.op(original, original, android.graphics.Path.Op.UNION));
@@ -154,21 +246,25 @@ public class ClockTypefaceTest {
   }
 
   @Test public void clockKeepsLiteralLocalizedTextAndHasAMatchingColon() {
-    TextView clock = new TextView(RuntimeEnvironment.getApplication());
-    clock.setText("上午 ١٢:٣٤");
-    ClockTypeface.applyQs(clock);
-    assertEquals("上午 ١٢:٣٤", clock.getText().toString());
-    android.graphics.Paint paint = clock.getPaint();
-    paint.setSubpixelText(true);
-    assertTrue(paint.hasGlyph(":"));
-    assertTrue(paint.hasGlyph("0"));
-    assertTrue(paint.hasGlyph("١"));
-    android.graphics.Path latin = new android.graphics.Path(), arabic = new android.graphics.Path();
-    paint.setTextSize(1300f);
-    paint.getTextPath("1", 0, 1, 0f, 0f, latin);
-    paint.getTextPath("١", 0, 1, 0f, 0f, arabic);
-    assertArrayEquals(normalized(latin), normalized(arabic));
-    assertTrue(ClockTypeface.report().contains("BatteryGlyph"));
+    for (boolean status : new boolean[]{false, true}) {
+      TextView clock = new TextView(RuntimeEnvironment.getApplication());
+      clock.setText("上午 ١٢:٣٤");
+      if (status) ClockTypeface.apply(clock);
+      else ClockTypeface.applyQs(clock);
+      assertEquals("上午 ١٢:٣٤", clock.getText().toString());
+      android.graphics.Paint paint = clock.getPaint();
+      paint.setSubpixelText(true);
+      assertTrue(paint.hasGlyph(":"));
+      assertTrue(paint.hasGlyph("0"));
+      assertTrue(paint.hasGlyph("١"));
+      assertTrue("AM/PM letters must retain system fallback", paint.hasGlyph("A"));
+      android.graphics.Path latin = new android.graphics.Path(), arabic = new android.graphics.Path();
+      paint.setTextSize(1300f);
+      paint.getTextPath("1", 0, 1, 0f, 0f, latin);
+      paint.getTextPath("١", 0, 1, 0f, 0f, arabic);
+      assertArrayEquals(normalized(latin), normalized(arabic));
+      assertTrue(ClockTypeface.report().contains("BatteryGlyph"));
+    }
   }
 
   private static int[] normalized(android.graphics.Path path) {

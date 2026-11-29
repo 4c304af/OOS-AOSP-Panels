@@ -293,16 +293,22 @@ public class ShadeDecorTest {
       decor.install();
       FrameLayout host = decor.createHeaderHost(context);
       LinearLayout row = (LinearLayout) host.getChildAt(0);
-      for (TextView clock : new TextView[]{(TextView) row.getChildAt(0), (TextView) host.getChildAt(1)}) {
+      TextView compact = (TextView) row.getChildAt(0), expanded = (TextView) host.getChildAt(1);
+      for (TextView clock : new TextView[]{compact, expanded}) {
         if (enabled) {
           assertEquals(400, clock.getTypeface().getWeight());
           assertFalse(clock.getTypeface().isItalic());
           assertEquals(.01f, clock.getLetterSpacing(), 0f);
-          assertFalse(ClockTypeface.applyQs(clock));
+          assertFalse(clock == compact ? ClockTypeface.applyQsCompact(clock) : ClockTypeface.applyQs(clock));
         } else {
           assertEquals(nativeFace, clock.getTypeface());
           assertEquals(new TextClock(context).getLetterSpacing(), clock.getLetterSpacing(), 0f);
         }
+      }
+      if (enabled) {
+        assertNotEquals(compact.getTypeface(), expanded.getTypeface());
+        assertEquals(context.getResources().getFont(R.font.battery_clock), expanded.getTypeface());
+        assertEquals(context.getResources().getFont(R.font.battery_clock_status), compact.getTypeface());
       }
       assertEquals(nativeFace, ((TextView) row.getChildAt(1)).getTypeface());
       assertEquals(new TextView(context).getTypeface(), ((TextView) row.getChildAt(2)).getTypeface());

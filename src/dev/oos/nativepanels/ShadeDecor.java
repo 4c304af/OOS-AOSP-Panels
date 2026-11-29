@@ -151,7 +151,7 @@ final class ShadeDecor implements View.OnAttachStateChangeListener, ViewTreeObse
     clock = headerClock(context);
     expandedClock = headerClock(context);
     if (aospStatusBar) {
-      ClockTypeface.applyQs(clock);
+      ClockTypeface.applyQsCompact(clock);
       ClockTypeface.applyQs(expandedClock);
     }
     expandedClock.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);

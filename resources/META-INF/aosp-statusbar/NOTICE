@@ -12,11 +12,12 @@ https://android.googlesource.com/platform/frameworks/base/+/94b4c163b7dfe5ce3607
 
 Battery clock font
 
-res/font/battery_clock.otf is derived from the Zero through Nine paths in
+res/font/battery_clock.otf and battery_clock_status.otf are derived from the Zero through Nine paths in
 BatteryGlyph.kt, Copyright (C) 2025 The Android Open Source Project, Apache-2.0.
-The conversion preserves the battery digit design with lighter strokes and
-adds a matching colon and whitespace for clocks. Its height is normalized
-after the inward outline offset.
+The conversion preserves the battery digit design and adds matching colons
+and whitespace for clocks. The expanded face uses lighter strokes with its
+height normalized after the inward outline offset; the small-clock face
+retains the original strokes.
 The original paths and reproducible generator are under tools/.
 
 https://android.googlesource.com/platform/frameworks/base/+/94b4c163b7dfe5ce3607f7bb8456f9573f7de57d/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/battery/shared/ui/BatteryGlyph.kt

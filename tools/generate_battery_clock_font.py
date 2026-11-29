@@ -19,6 +19,7 @@ from fontTools.svgLib.path import parse_path
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = Path(__file__).with_name("battery_clock_glyphs.json")
 OUTPUT = ROOT / "res/font/battery_clock.otf"
+STATUS_OUTPUT = ROOT / "res/font/battery_clock_status.otf"
 UPM = 1300
 UNIT = 100
 SIDE_BEARING = 0.25
@@ -44,10 +45,10 @@ def battery_outline(svg, stroke_width):
     return pathops.op(source, stroke, operation)
 
 
-def colon_outline():
+def colon_outline(radius):
     result = pathops.Path()
     pen = result.getPen()
-    radius, x = 0.70, 0.70
+    x = radius
     k = radius * 0.5522847498307936
     for y in (2.35, 6.65):
         pen.moveTo((x + radius, y))
@@ -69,17 +70,16 @@ def charstring(outline, advance, unit=UNIT, vertical_shift=BASELINE * UNIT, bear
     return pen.getCharString(private=None, globalSubrs=None)
 
 
-def main():
-    data = json.loads(SOURCE.read_text(encoding="utf-8"))
+def build_font(data, stroke_width, colon_radius, output, status=False):
     outlines = {
-        "digit" + digit: battery_outline(spec["path"], data["clock_stroke_width"])
+        "digit" + digit: battery_outline(spec["path"], stroke_width)
         for digit, spec in data["digits"].items()
     }
     _, y_min, _, y_max = outlines["digit0"].bounds
     # Keep the visible digit height and center unchanged while reducing weight.
     unit = BASELINE * UNIT / (y_max - y_min)
     vertical_shift = BASELINE * UNIT / 2 + (y_min + y_max) * unit / 2
-    outlines["colon"] = colon_outline()
+    outlines["colon"] = colon_outline(colon_radius)
     order = [".notdef", "space"] + list(outlines)
     metrics = {".notdef": (500, 0), "space": (350, 0)}
     strings = {name: charstring(None, width) for name, (width, _) in metrics.items()}
@@ -103,12 +103,14 @@ def main():
     builder.setupHorizontalMetrics(metrics)
     builder.setupHorizontalHeader(ascent=1100, descent=-200, lineGap=0)
     copyright = "Copyright (C) 2025 The Android Open Source Project. Clock conversion 2026."
+    family = "Native Panels Battery Clock Status" if status else "Native Panels Battery Clock"
+    identifier = "NativePanelsBatteryClockStatus" if status else "NativePanelsBatteryClock"
     builder.setupNameTable({
-        "familyName": "Native Panels Battery Clock",
+        "familyName": family,
         "styleName": "Regular",
-        "uniqueFontIdentifier": "NativePanelsBatteryClock-1.0",
-        "fullName": "Native Panels Battery Clock Regular",
-        "psName": "NativePanelsBatteryClock-Regular",
+        "uniqueFontIdentifier": identifier + "-1.0",
+        "fullName": family + " Regular",
+        "psName": identifier + "-Regular",
         "version": "Version 1.000",
         "copyright": copyright,
         "licenseDescription": "Licensed under the Apache License, Version 2.0.",
@@ -118,16 +120,23 @@ def main():
                      usWinAscent=1100, usWinDescent=200, sxHeight=650,
                      sCapHeight=901, usWeightClass=400, fsSelection=0xC0)
     builder.setupPost()
-    builder.setupCFF("NativePanelsBatteryClock-Regular", {
-        "FullName": "Native Panels Battery Clock Regular",
-        "FamilyName": "Native Panels Battery Clock", "Weight": "Regular",
+    builder.setupCFF(identifier + "-Regular", {
+        "FullName": family + " Regular",
+        "FamilyName": family, "Weight": "Regular",
         "Notice": copyright + " Apache-2.0. " + data["source"],
     }, strings, {})
     builder.font["head"].created = builder.font["head"].modified = 2082844800
     builder.font.recalcTimestamp = False
-    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
-    builder.save(OUTPUT)
-    print(f"Generated {OUTPUT.name}: {OUTPUT.stat().st_size} bytes, {len(cmap)} characters")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    builder.save(output)
+    print(f"Generated {output.name}: {output.stat().st_size} bytes, {len(cmap)} characters")
+
+
+def main():
+    data = json.loads(SOURCE.read_text(encoding="utf-8"))
+    build_font(data, data["clock_stroke_width"], data["clock_colon_radius"], OUTPUT)
+    build_font(data, data["status_clock_stroke_width"], data["status_colon_radius"],
+               STATUS_OUTPUT, status=True)
 
 
 if __name__ == "__main__":

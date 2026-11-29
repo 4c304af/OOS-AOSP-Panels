@@ -133,5 +133,8 @@
     125264,
     130032
   ],
-  "clock_stroke_width": -0.3
+  "clock_stroke_width": -0.3,
+  "clock_colon_radius": 0.7,
+  "status_clock_stroke_width": 0.0,
+  "status_colon_radius": 0.85
 }
