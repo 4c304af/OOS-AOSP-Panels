@@ -47,7 +47,7 @@ def battery_outline(svg, stroke_width):
 def colon_outline():
     result = pathops.Path()
     pen = result.getPen()
-    radius, x = 0.55, 0.55
+    radius, x = 0.70, 0.70
     k = radius * 0.5522847498307936
     for y in (2.35, 6.65):
         pen.moveTo((x + radius, y))

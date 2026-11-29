@@ -3,3 +3,4 @@ build/
 dist/
 local.properties
 /test-signing.p12
+tools/__pycache__/

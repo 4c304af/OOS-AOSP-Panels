@@ -40,7 +40,7 @@ final class ClockTypeface {
       Resources module = context.getPackageManager().getResourcesForApplication(BuildConfig.APPLICATION_ID);
       loaded = module.getFont(R.font.battery_clock);
       batteryClock = loaded;
-      source = "battery_clock.otf BatteryGlyph light";
+      source = "battery_clock.otf BatteryGlyph medium";
       return loaded;
     } catch (PackageManager.NameNotFoundException | Resources.NotFoundException unavailable) {
       source = "battery glyph font unavailable: " + unavailable.getClass().getSimpleName();

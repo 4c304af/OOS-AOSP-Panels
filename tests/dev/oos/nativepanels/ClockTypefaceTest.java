@@ -81,7 +81,7 @@ public class ClockTypefaceTest {
     assertEquals(.03f, clock.getLetterSpacing(), 0f);
   }
 
-  @Test public void everyClockDigitMatchesTheLighterBatteryOutline() {
+  @Test public void everyClockDigitMatchesTheMediumWeightBatteryOutline() {
     TextView clock = new TextView(RuntimeEnvironment.getApplication());
     ClockTypeface.apply(clock);
     android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
@@ -95,16 +95,7 @@ public class ClockTypefaceTest {
       paint.getTextPath(Integer.toString(digit), 0, 1, 0f, 0f, actual);
       android.graphics.Path original = androidx.core.graphics.PathParser.createPathFromPathData(
           BatteryDigitGlyphsTest.PATHS[digit]);
-      android.graphics.Path expected = new android.graphics.Path();
-      assertTrue(expected.op(original, original, android.graphics.Path.Op.UNION));
-      android.graphics.Paint border = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-      border.setStyle(android.graphics.Paint.Style.STROKE);
-      border.setStrokeWidth(.6f);
-      border.setStrokeCap(android.graphics.Paint.Cap.ROUND);
-      border.setStrokeJoin(android.graphics.Paint.Join.ROUND);
-      android.graphics.Path edge = new android.graphics.Path();
-      assertTrue(border.getFillPath(expected, edge));
-      assertTrue(expected.op(edge, android.graphics.Path.Op.DIFFERENCE));
+      android.graphics.Path expected = inset(original, .3f);
       int[] a = normalized(actual), b = normalized(expected);
       int intersection = 0, union = 0, outsideTolerance = 0;
       for (int i = 0; i < a.length; i++) {
@@ -120,10 +111,30 @@ public class ClockTypefaceTest {
       // one pixel at 180px cap height (under 0.2px in the status bar).
       if (match < .97f || outsideTolerance > union * .003f)
         mismatch.append(digit).append('=').append(match).append('/').append(outsideTolerance).append(' ');
-      assertTrue("Clock digit " + digit + " must be visibly lighter than the source battery digit",
-          ink(a) < ink(normalized(original)) * .85f);
+      int rawInk = ink(normalized(original));
+      int thinInk = ink(normalized(inset(original, .6f)));
+      assertTrue("Reference weights must differ for digit " + digit, rawInk > thinInk);
+      // Compare visible ink at the same 180px cap height. Leave room for
+      // rasterization while keeping the weight well away from either version.
+      float weight = (ink(a) - thinInk) / (float)(rawInk - thinInk);
+      assertTrue("Clock digit " + digit + " must have a visible intermediate weight: " + weight,
+          weight > .35f && weight < .65f);
     }
     assertEquals("Clock contours must match the battery: " + mismatch, "", mismatch.toString());
+  }
+
+  private static android.graphics.Path inset(android.graphics.Path original, float strokeWidth) {
+    android.graphics.Path result = new android.graphics.Path();
+    assertTrue(result.op(original, original, android.graphics.Path.Op.UNION));
+    android.graphics.Paint border = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+    border.setStyle(android.graphics.Paint.Style.STROKE);
+    border.setStrokeWidth(strokeWidth);
+    border.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+    border.setStrokeJoin(android.graphics.Paint.Join.ROUND);
+    android.graphics.Path edge = new android.graphics.Path();
+    assertTrue(border.getFillPath(result, edge));
+    assertTrue(result.op(edge, android.graphics.Path.Op.DIFFERENCE));
+    return result;
   }
 
   private static int ink(int[] pixels) {
