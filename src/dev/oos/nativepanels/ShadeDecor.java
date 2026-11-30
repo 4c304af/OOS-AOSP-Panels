@@ -12,11 +12,14 @@ import android.graphics.Insets;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.os.BatteryManager;
+import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.UserManager;
 import android.provider.Settings;
 import android.text.TextUtils;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.text.format.DateFormat;
 import android.view.Gravity;
 import android.view.View;
@@ -89,6 +92,12 @@ final class ShadeDecor implements View.OnAttachStateChangeListener, ViewTreeObse
   private final android.graphics.Rect clockBounds = new android.graphics.Rect();
   private final TextView battery;
   private final boolean aospStatusBar;
+  private final boolean englishDate;
+  private final TextWatcher dateSizeWatcher = new TextWatcher() {
+    @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+    @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
+    @Override public void afterTextChanged(Editable value) { fitCompactClock(); }
+  };
   record ButtonColors(int activeBackground, int activeIcon, int inactiveBackground, int inactiveIcon) {}
   private final java.util.Map<ImageButton, ButtonColors> buttons = new java.util.WeakHashMap<>();
   private ButtonColors fallbackColors;
@@ -127,6 +136,7 @@ final class ShadeDecor implements View.OnAttachStateChangeListener, ViewTreeObse
     this.runtime = runtime;
     context = frame.getContext();
     aospStatusBar = runtime != null && runtime.statusBar.enabled(context);
+    englishDate = englishDateEnabled(context);
     orientation = context.getResources().getConfiguration().orientation;
     panelPaddingTop = id("qs_panel_padding_top", "dimen");
     panelVerticalPadding = id("overlay_qs_layout_vertical_padding", "dimen");
@@ -143,6 +153,7 @@ final class ShadeDecor implements View.OnAttachStateChangeListener, ViewTreeObse
       @Override protected void onConfigurationChanged(Configuration config) {
         super.onConfigurationChanged(config);
         checkOrientation();
+        if (!disposed) style();
         if (aospStatusBar) refreshInsets = true;
         if (statusIcons != null) statusIcons.updateSpacing();
       }
@@ -165,7 +176,7 @@ final class ShadeDecor implements View.OnAttachStateChangeListener, ViewTreeObse
       if (scale.type == android.util.TypedValue.TYPE_FLOAT && scale.getFloat() >= 1f) clockScale = scale.getFloat();
     }
     expandedClock.setTextSize(14f * clockScale);
-    date = new TextClock(context);
+    date = HeaderDate.create(context, englishDate);
     battery = new TextView(context);
     for (TextView text : new TextView[]{clock, date, battery}) {
       text.setSingleLine(true);
@@ -174,6 +185,7 @@ final class ShadeDecor implements View.OnAttachStateChangeListener, ViewTreeObse
       text.setGravity(Gravity.CENTER_VERTICAL);
       text.setIncludeFontPadding(false);
     }
+    date.addTextChangedListener(dateSizeWatcher);
     date.setEllipsize(TextUtils.TruncateAt.END);
     header.addView(clock, new LinearLayout.LayoutParams(-2, -1));
     LinearLayout.LayoutParams fill = new LinearLayout.LayoutParams(0, -2, 1f);
@@ -224,6 +236,26 @@ final class ShadeDecor implements View.OnAttachStateChangeListener, ViewTreeObse
   }
   private int dp(float value) { return Math.round(value * context.getResources().getDisplayMetrics().density); }
 
+  private static boolean englishDateEnabled(Context context) {
+    try {
+      String key = CombinedQsSettings.HEADER_DATE_ENGLISH;
+      Bundle setting = context.getContentResolver().call(CombinedQsSettings.URI, key, null, null);
+      return setting != null && setting.getBoolean(key, false);
+    } catch (RuntimeException unavailable) {
+      return false;
+    }
+  }
+
+  private void fitCompactClock() {
+    if (!aospStatusBar || disposed) return;
+    if (CompactClockSize.apply(clock, date)) {
+      refreshInsets = true;
+      updateHostHeight();
+      header.requestLayout();
+      frame.requestLayout();
+    }
+  }
+
   private int buttonRadius(String key, int fallback) {
     int radius = id(key, "dimen");
     return Math.min(dp(24), radius == 0 ? dp(fallback) : context.getResources().getDimensionPixelSize(radius));
@@ -237,7 +269,7 @@ final class ShadeDecor implements View.OnAttachStateChangeListener, ViewTreeObse
 
   private int statusRowHeight() {
     if (aospStatusBar) return Math.max(dp(28),
-        Math.max(date.getLineHeight(), battery.getLineHeight()) + dp(4));
+        Math.max(clock.getLineHeight(), Math.max(date.getLineHeight(), battery.getLineHeight())) + dp(4));
     return Math.max(dp(36), Math.max(clock.getLineHeight(), battery.getLineHeight()) + dp(8));
   }
 
@@ -479,9 +511,10 @@ final class ShadeDecor implements View.OnAttachStateChangeListener, ViewTreeObse
     clock.setFormat24Hour(DateFormat.getBestDateTimePattern(locale, "Hm"));
     expandedClock.setFormat12Hour(clock.getFormat12Hour());
     expandedClock.setFormat24Hour(clock.getFormat24Hour());
-    String day = DateFormat.getBestDateTimePattern(locale, "MMMEd");
-    date.setFormat12Hour(day);
-    date.setFormat24Hour(day);
+    date.setTextSize(14f);
+    HeaderDate.apply(date, context, englishDate);
+    if (aospStatusBar) fitCompactClock();
+    else clock.setTextSize(14f);
     styledNightMode = context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
     boolean dark = styledNightMode == Configuration.UI_MODE_NIGHT_YES;
     foreground = context.getColor(dark ? android.R.color.system_neutral1_100 : android.R.color.system_neutral1_900);
@@ -559,6 +592,8 @@ final class ShadeDecor implements View.OnAttachStateChangeListener, ViewTreeObse
   String report() {
     return "QS layout: headerInContent=" + (headerHost != null && headerHost.isAttachedToWindow() && headerHost.getParent() != frame) + " split=" + splitLayout() + " lastSplitHeader=" + lastSharedWidth + "x" + lastSharedHeight + " oosIconsHidden=" + splitChrome.suppressed() + " inset(portrait/split)=" + lastPortraitInset + "/" + lastSplitInset + " headerY=" + headerTranslation + " header=" + header.getHeight() + "px mode=" + (hasAutomaticBrightness ? "supported" : "unavailable")
         + " iconGroup=" + (statusIcons == null ? "none" : statusIcons.status()) + " brightnessInSlider=" + buttons.keySet().stream().anyMatch(View::isAttachedToWindow) + " brightnessObserver=" + (resolver != null)
+        + " englishDate=" + englishDate + " date=" + date.getText()
+        + " smallClock/datePx=" + clock.getTextSize() + "/" + date.getTextSize()
         + " inlineDragStarts=" + dragStarts + " previews=" + preview.shown + " previewActive=" + preview.visible() + " mirrorClears=" + mirrorClears
         + " hapticsAccepted/requests=" + hapticAccepted + "/" + hapticRequests;
   }
@@ -626,6 +661,7 @@ final class ShadeDecor implements View.OnAttachStateChangeListener, ViewTreeObse
 
   void dispose() {
     disposed = true;
+    date.removeTextChangedListener(dateSizeWatcher);
     if (statusIcons != null) statusIcons.dispose();
     restoreSharedHeader();
     preview.reset();
@@ -810,7 +846,9 @@ final class ShadeDecor implements View.OnAttachStateChangeListener, ViewTreeObse
     if (disposed) return true;
     checkOrientation();
     if (!open) return true;
-    if ((context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) != styledNightMode) style();
+    Configuration configuration = context.getResources().getConfiguration();
+    if ((configuration.uiMode & Configuration.UI_MODE_NIGHT_MASK) != styledNightMode
+        || !configuration.getLocales().get(0).equals(locale)) style();
     try {
       boolean editing = layout.isEditing();
       boolean showSplit = !lockedShade && !editing && !preview.visible() && splitLayout() && frame.isShown();

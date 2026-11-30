@@ -256,6 +256,10 @@ public final class MainActivity extends AppCompatActivity {
         getString(R.string.android_17_status_bar_desc), R.drawable.ic_mobile_4_4_bar,
         com.google.android.material.R.attr.colorSecondaryContainer,
         com.google.android.material.R.attr.colorOnSecondaryContainer);
+    feature(page, CombinedQsSettings.HEADER_DATE_ENGLISH, getString(R.string.header_date_english),
+        getString(R.string.header_date_english_desc), R.drawable.ic_calendar,
+        com.google.android.material.R.attr.colorSecondaryContainer,
+        com.google.android.material.R.attr.colorOnSecondaryContainer);
     feature(page, CombinedQsSettings.PERMISSION_DIALOG, getString(R.string.permission_dialogs), getString(R.string.permission_dialogs_desc),
         R.drawable.ic_privacy, com.google.android.material.R.attr.colorTertiaryContainer,
         com.google.android.material.R.attr.colorOnTertiaryContainer);
@@ -384,6 +388,7 @@ public final class MainActivity extends AppCompatActivity {
     boolean bluetoothDetails = CombinedQsSettings.BLUETOOTH_DETAILS.equals(key);
     boolean aboutPhone = CombinedQsSettings.ABOUT_PHONE.equals(key);
     boolean launcherIcons = CombinedQsSettings.LAUNCHER_ICONS.equals(key);
+    boolean englishDate = CombinedQsSettings.HEADER_DATE_ENGLISH.equals(key);
     boolean persistent = combined || CombinedQsSettings.standalone(key);
     if (permissionDialog) {
       permissionScopeStatus = label("", 14, false);
@@ -469,7 +474,7 @@ public final class MainActivity extends AppCompatActivity {
       actions.addView(test, new LinearLayout.LayoutParams(0, dp(48), 1));
     }
     MaterialSwitch sw = new MaterialSwitch(this);
-    sw.setText(launcherIcons ? R.string.launcher_icons_enable : R.string.replace);
+    sw.setText(launcherIcons || englishDate ? R.string.launcher_icons_enable : R.string.replace);
     sw.setTextSize(13);
     sw.setContentDescription(persistent ? title : getString(R.string.replace_accessible, title));
     sw.setPadding(dp(16), 0, 0, 0);

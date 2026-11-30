@@ -10,12 +10,13 @@ final class CombinedQsSettings {
   // Preserve the status bar switch across upgrades from 0.6.19.
   static final String HOME_BATTERY = "native_status_icons";
   static final String ANDROID_17_STATUS_BAR = "android_17_status_bar";
+  static final String HEADER_DATE_ENGLISH = "header_date_english";
   static final String PERMISSION_DIALOG = "native_permission_dialog";
   static final String BLUETOOTH_DETAILS = "native_bluetooth_details";
   static final String ABOUT_PHONE = "about_phone_m3e";
   static final String LAUNCHER_ICONS = "launcher_monet_icons";
   static boolean standalone(String key) {
-    return HOME_BATTERY.equals(key) || ANDROID_17_STATUS_BAR.equals(key)
+    return HOME_BATTERY.equals(key) || ANDROID_17_STATUS_BAR.equals(key) || HEADER_DATE_ENGLISH.equals(key)
         || PERMISSION_DIALOG.equals(key)
         || BLUETOOTH_DETAILS.equals(key) || ABOUT_PHONE.equals(key) || LAUNCHER_ICONS.equals(key);
   }

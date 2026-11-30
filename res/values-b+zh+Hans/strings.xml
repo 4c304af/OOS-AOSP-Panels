@@ -161,6 +161,8 @@
     <string name="home_battery_desc">在状态栏和锁屏状态栏使用 AOSP 电池图标。更改后请重启系统界面。</string>
     <string name="android_17_status_bar">Android 17 原生状态栏</string>
     <string name="android_17_status_bar_desc">为日常状态栏与 AOSP 快速设置页首应用 Android 17 样式。更改后请重启系统界面。</string>
+    <string name="header_date_english">日期使用英语</string>
+    <string name="header_date_english_desc">将快速设置页首日期显示为英语，例如 Sun, Nov 29。更改后请重启系统界面。</string>
     <string name="notification_cards">AOSP 通知卡片</string>
     <string name="notification_cards_desc">在合并模式下，为普通通知使用 AOSP 的背景、圆角和间距。</string>
     <string name="bluetooth_details">原生蓝牙设备设置</string>

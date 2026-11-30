@@ -316,6 +316,49 @@ public class ShadeDecorTest {
     }
   }
 
+  @Test public void compactClockFollowsTheDateHeightWhileExpandedClockKeepsItsSize() throws Exception {
+    Context context = RuntimeEnvironment.getApplication();
+    var runtime = new PanelRuntime(null, getClass().getClassLoader());
+    ShadeDecor decor = clockDecor(new FrameLayout(context), runtime, true);
+    decor.install();
+    FrameLayout host = decor.createHeaderHost(context);
+    LinearLayout row = (LinearLayout) host.getChildAt(0);
+    TextView compact = (TextView) row.getChildAt(0), date = (TextView) row.getChildAt(1);
+    TextView expanded = (TextView) host.getChildAt(1);
+    float expandedSize = expanded.getTextSize();
+    Typeface compactFace = compact.getTypeface(), expandedFace = expanded.getTypeface();
+    for (String text : new String[]{"11月29日周日", "Sun, Nov 29", "11月29日周日"}) {
+      date.setText(text);
+      assertFalse("Date updates must already fit the compact clock", CompactClockSize.apply(compact, date));
+      assertEquals(expandedSize, expanded.getTextSize(), 0f);
+      assertEquals(compactFace, compact.getTypeface());
+      assertEquals(expandedFace, expanded.getTypeface());
+    }
+    decor.dispose();
+  }
+
+  @Test public void englishHeaderDateReadsThePersistedToggle() throws Exception {
+    Context context = RuntimeEnvironment.getApplication();
+    boolean previous = CombinedQsSettings.enabled(context, CombinedQsSettings.HEADER_DATE_ENGLISH);
+    assertTrue(CombinedQsSettings.setEnabled(context, CombinedQsSettings.HEADER_DATE_ENGLISH, true));
+    try {
+      var runtime = new PanelRuntime(null, getClass().getClassLoader());
+      ShadeDecor decor = clockDecor(new FrameLayout(context), runtime, true);
+      decor.install();
+      FrameLayout host = decor.createHeaderHost(context);
+      LinearLayout row = (LinearLayout) host.getChildAt(0);
+      TextView compact = (TextView) row.getChildAt(0), date = (TextView) row.getChildAt(1);
+      assertEquals(java.util.Locale.US, date.getTextLocale());
+      assertTrue(date.getText().toString().matches("[A-Z][a-z]{2}, [A-Z][a-z]{2} [0-9]{1,2}"));
+      assertEquals(date.getText().toString(), date.getContentDescription().toString());
+      assertTrue(decor.report().contains("englishDate=true"));
+      assertFalse(CompactClockSize.apply(compact, date));
+      decor.dispose();
+    } finally {
+      CombinedQsSettings.setEnabled(context, CombinedQsSettings.HEADER_DATE_ENGLISH, previous);
+    }
+  }
+
   private static ShadeDecor clockDecor(FrameLayout frame, PanelRuntime runtime, boolean enabled)
       throws Exception {
     var setting = Android17StatusBar.class.getDeclaredField("enabled");
