@@ -1,6 +1,7 @@
 package dev.oos.nativepanels;
 
 import android.content.Context;
+import android.graphics.Typeface;
 import android.text.format.DateFormat;
 import android.widget.TextClock;
 import java.text.SimpleDateFormat;
@@ -30,7 +31,7 @@ final class HeaderDate {
 
   /** Call alongside the header's other styling after a system locale change. */
   static void apply(TextClock date, Context context, boolean english) {
-    if (date instanceof DateTextClock clock) clock.english = english;
+    if (date instanceof DateTextClock clock) clock.setEnglish(english);
     Locale selected = locale(context, english);
     date.setTextLocale(selected);
     String pattern = english ? ENGLISH_PATTERN : DateFormat.getBestDateTimePattern(selected, "MMMEd");
@@ -40,10 +41,20 @@ final class HeaderDate {
 
   private static final class DateTextClock extends TextClock {
     private final SimpleDateFormat englishFormat = new SimpleDateFormat(ENGLISH_PATTERN, Locale.US);
+    private final Typeface nativeTypeface;
+    private final Typeface englishTypeface;
     private boolean english;
 
     DateTextClock(Context context) {
       super(context);
+      nativeTypeface = getTypeface();
+      englishTypeface = Typeface.create(nativeTypeface, 500,
+          nativeTypeface != null && nativeTypeface.isItalic());
+    }
+
+    void setEnglish(boolean enabled) {
+      english = enabled;
+      setTypeface(enabled ? englishTypeface : nativeTypeface);
     }
 
     // TextClock's ticker and system observers still drive every update. Its

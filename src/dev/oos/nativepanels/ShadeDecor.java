@@ -593,6 +593,7 @@ final class ShadeDecor implements View.OnAttachStateChangeListener, ViewTreeObse
     return "QS layout: headerInContent=" + (headerHost != null && headerHost.isAttachedToWindow() && headerHost.getParent() != frame) + " split=" + splitLayout() + " lastSplitHeader=" + lastSharedWidth + "x" + lastSharedHeight + " oosIconsHidden=" + splitChrome.suppressed() + " inset(portrait/split)=" + lastPortraitInset + "/" + lastSplitInset + " headerY=" + headerTranslation + " header=" + header.getHeight() + "px mode=" + (hasAutomaticBrightness ? "supported" : "unavailable")
         + " iconGroup=" + (statusIcons == null ? "none" : statusIcons.status()) + " brightnessInSlider=" + buttons.keySet().stream().anyMatch(View::isAttachedToWindow) + " brightnessObserver=" + (resolver != null)
         + " englishDate=" + englishDate + " date=" + date.getText()
+        + " dateWeight=" + (date.getTypeface() == null ? 0 : date.getTypeface().getWeight())
         + " smallClock/datePx=" + clock.getTextSize() + "/" + date.getTextSize()
         + " inlineDragStarts=" + dragStarts + " previews=" + preview.shown + " previewActive=" + preview.visible() + " mirrorClears=" + mirrorClears
         + " hapticsAccepted/requests=" + hapticAccepted + "/" + hapticRequests;
