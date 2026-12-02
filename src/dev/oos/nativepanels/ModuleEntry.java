@@ -52,6 +52,8 @@ public final class ModuleEntry extends XposedModule {
     installPart("android-17-status-clock", runtime.statusBar::installClock);
     installPart("android-17-status-wifi", runtime.statusBar::installWifi);
     installPart("android-17-status-mobile", runtime.statusBar::installMobile);
+    installPart("aosp-screenshot-menu", runtime.screenshotMenu::install);
+    installPart("aosp-lockscreen-notifications", runtime.lockscreenNotifications::install);
     installPart("combined-qs", () -> runtime.combinedQs.install());
     installPart("combined-tile-clicks", () -> CombinedTileClicks.install(runtime));
     installPart("recorder-panel-motion", () -> new RecorderPanelMotion().install(runtime));
@@ -234,6 +236,8 @@ public final class ModuleEntry extends XposedModule {
       installed.add(key);
     } catch (Throwable e) {
       if ("combined-qs".equals(key)) runtime.combinedQs.error = Log.getStackTraceString(e);
+      if (key.startsWith("aosp-screenshot"))
+        Log.e("OOSNativePanels", "Failed to install hook: " + key, e);
       log(Log.ERROR, "OOSNativePanels", "Failed to install hook: " + key, e);
     }
   }

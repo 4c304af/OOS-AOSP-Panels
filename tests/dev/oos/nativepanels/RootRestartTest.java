@@ -237,6 +237,50 @@ public class RootRestartTest {
     assertEquals(0, denied.restartRequests);
   }
 
+  @Test public void screenshotRestartColdStartsItsActivityThenReturnsToTheModule() throws Exception {
+    FakeShell shell = new FakeShell("0", "OK");
+    assertEquals(RootRestart.Result.REQUESTED, RootRestart.runScreenshot(shell, 1000, 1000, () -> true));
+    String command = shell.commands();
+    int stop = command.indexOf("/system/bin/am force-stop --user current com.oplus.screenshot");
+    int start = command.indexOf("oosnp_start_activity com.oplus.screenshot/com.oplus.screenshot.setting.ScreenshotSettingActivity");
+    int returnToModule = command.indexOf("oosnp_start_activity dev.oos.nativepanels/.MainActivity");
+    assertTrue(stop >= 0 && start > stop && returnToModule > start);
+    assertTrue(command.contains("/system/bin/am start -W --user current -n \"$1\""));
+    // am can print an Activity launch error while exiting zero; require its wait result too.
+    assertTrue(command.contains("*\"Status: ok\"*) return 0"));
+    assertFalse(command.contains("com.android.systemui"));
+    assertFalse(command.contains("killall"));
+    assertFalse(command.contains("pidof"));
+    assertFalse(command.contains("NOT_RUNNING"));
+    assertEquals(1, shell.restartRequests);
+    assertTrue(shell.destroyed);
+  }
+
+  @Test public void screenshotRestartRequiresRootAndHonorsCancellationAfterApproval() throws Exception {
+    FakeShell denied = new FakeShell("2000", "OK");
+    assertEquals(RootRestart.Result.DENIED, RootRestart.runScreenshot(denied, 1000, 1000, () -> true));
+    assertFalse(denied.commands().contains("com.oplus.screenshot"));
+    assertFalse(denied.commands().contains("force-stop"));
+    assertEquals(0, denied.restartRequests);
+    AtomicBoolean allowed = new AtomicBoolean(true);
+    FakeShell cancelled = new FakeShell("0", "OK");
+    cancelled.beforeAuthorizationReply = () -> allowed.set(false);
+    assertEquals(RootRestart.Result.FAILED, RootRestart.runScreenshot(cancelled, 1000, 1000, allowed::get));
+    assertFalse(cancelled.commands().contains("com.oplus.screenshot"));
+    assertEquals(0, cancelled.restartRequests);
+  }
+
+  @Test public void screenshotRestartFailureDoesNotReportSuccessOrRetry() throws Exception {
+    FakeShell failed = new FakeShell("0", "FAILED");
+    assertEquals(RootRestart.Result.FAILED, RootRestart.runScreenshot(failed, 1000, 1000, () -> true));
+    assertEquals(1, failed.restartRequests);
+    assertTrue(failed.destroyed);
+    FakeShell timedOut = new FakeShell("0", null);
+    assertEquals(RootRestart.Result.TIMEOUT, RootRestart.runScreenshot(timedOut, 1000, 25, () -> true));
+    assertEquals(1, timedOut.restartRequests);
+    assertTrue(timedOut.destroyed);
+  }
+
   /** Simulates root-manager I/O. Never launches su or evaluates the shell payload. */
   private static final class FakeShell extends Process {
     final PipedInputStream input = new PipedInputStream();
@@ -259,7 +303,7 @@ public class RootRestartTest {
               probed = true;
               beforeAuthorizationReply.run();
               if (uid != null) reply("OOSNP_UID=" + uid);
-            } else if (commands().contains("killall") && restartRequests == 0) {
+            } else if (commands().contains("OOSNP_RESTART=") && restartRequests == 0) {
               restartRequests++;
               if (result != null) reply("OOSNP_RESTART=" + result);
             }

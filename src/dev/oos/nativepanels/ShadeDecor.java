@@ -93,6 +93,9 @@ final class ShadeDecor implements View.OnAttachStateChangeListener, ViewTreeObse
   private final TextView battery;
   private final boolean aospStatusBar;
   private final boolean englishDate;
+  private float compactDateSize, expandedDateSize;
+  private int dateRowHeight;
+  private boolean dateExpanded;
   private final TextWatcher dateSizeWatcher = new TextWatcher() {
     @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
     @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
@@ -185,6 +188,7 @@ final class ShadeDecor implements View.OnAttachStateChangeListener, ViewTreeObse
       text.setGravity(Gravity.CENTER_VERTICAL);
       text.setIncludeFontPadding(false);
     }
+    configureDateSizes();
     date.addTextChangedListener(dateSizeWatcher);
     date.setEllipsize(TextUtils.TruncateAt.END);
     header.addView(clock, new LinearLayout.LayoutParams(-2, -1));
@@ -248,12 +252,30 @@ final class ShadeDecor implements View.OnAttachStateChangeListener, ViewTreeObse
 
   private void fitCompactClock() {
     if (!aospStatusBar || disposed) return;
-    if (CompactClockSize.apply(clock, date)) {
+    if (CompactClockSize.apply(clock, date, compactDateSize)) {
       refreshInsets = true;
       updateHostHeight();
       header.requestLayout();
       frame.requestLayout();
     }
+  }
+
+  private void configureDateSizes() {
+    date.setTextSize(14f);
+    compactDateSize = date.getTextSize();
+    date.setTextSize(aospStatusBar ? 16f : 14f);
+    expandedDateSize = date.getTextSize();
+    // Reserve the larger row at both endpoints. Font scaling must not change
+    // the QS viewport when the hidden date switches to its expanded size.
+    dateRowHeight = date.getLineHeight();
+    setDateExpanded(dateExpanded);
+  }
+
+  private void setDateExpanded(boolean expanded) {
+    dateExpanded = aospStatusBar && expanded;
+    float target = dateExpanded ? expandedDateSize : compactDateSize;
+    if (Math.abs(date.getTextSize() - target) >= .01f)
+      date.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, target);
   }
 
   private int buttonRadius(String key, int fallback) {
@@ -269,7 +291,7 @@ final class ShadeDecor implements View.OnAttachStateChangeListener, ViewTreeObse
 
   private int statusRowHeight() {
     if (aospStatusBar) return Math.max(dp(28),
-        Math.max(clock.getLineHeight(), Math.max(date.getLineHeight(), battery.getLineHeight())) + dp(4));
+        Math.max(clock.getLineHeight(), Math.max(dateRowHeight, battery.getLineHeight())) + dp(4));
     return Math.max(dp(36), Math.max(clock.getLineHeight(), battery.getLineHeight()) + dp(8));
   }
 
@@ -439,6 +461,7 @@ final class ShadeDecor implements View.OnAttachStateChangeListener, ViewTreeObse
       // Change the row while the date is hidden so its expanded measurement includes
       // all of the width released by the compact clock.
       boolean largeClock = p >= 0.5f;
+      setDateExpanded(largeClock && !splitLayout());
       clock.setVisibility(largeClock ? View.GONE : View.VISIBLE);
       LinearLayout.LayoutParams dateParams = (LinearLayout.LayoutParams) date.getLayoutParams();
       int margin = largeClock ? 0 : dp(10);
@@ -512,7 +535,9 @@ final class ShadeDecor implements View.OnAttachStateChangeListener, ViewTreeObse
     expandedClock.setFormat12Hour(clock.getFormat12Hour());
     expandedClock.setFormat24Hour(clock.getFormat24Hour());
     date.setTextSize(14f);
+    compactDateSize = date.getTextSize();
     HeaderDate.apply(date, context, englishDate);
+    configureDateSizes();
     if (aospStatusBar) fitCompactClock();
     else clock.setTextSize(14f);
     styledNightMode = context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;

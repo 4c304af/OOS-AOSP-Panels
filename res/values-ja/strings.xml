@@ -206,4 +206,14 @@
     <string name="launcher_restarted">設定を反映しました。ホームに戻るとモジュールが読み込まれます。</string>
     <string name="launcher_restart_failed">ホームを再起動できませんでした。root 権限を確認して、もう一度お試しください。</string>
     <string name="feature_unavailable">システム UI でこの機能が読み込まれていません。</string>
+    <string name="aosp_screenshot_menu">AOSP スクリーンショットメニュー</string>
+    <string name="aosp_screenshot_menu_desc">撮影後に Android 標準のプレビュー、共有、編集を表示します。有効にした後に撮影アプリのスコープ追加を許可し、システム UI と撮影アプリを再起動してください。</string>
+    <string name="screenshot_scope_requesting">LSPosed のスコープ追加画面で「スクリーンショット」を許可してください。</string>
+    <string name="screenshot_scope_ready">撮影アプリは追加済みです。下のボタンで撮影アプリを再起動し、上のボタンでシステム UI を再起動してください。</string>
+    <string name="screenshot_scope_setup">「設定を続ける」をタップして、撮影アプリをモジュールのスコープに追加してください。</string>
+    <string name="restart_screenshot">撮影アプリを再起動</string>
+    <string name="screenshot_restarted">撮影アプリを再読み込みしました。システム UI をまだ再起動していない場合は、上のボタンから再起動してください。</string>
+    <string name="screenshot_restart_failed">撮影アプリを再起動できませんでした。root 権限を確認して、もう一度お試しください。</string>
+    <string name="aosp_lockscreen_notifications">AOSP ロック画面通知</string>
+    <string name="aosp_lockscreen_notifications_desc">ロック画面の通知に AOSP の背景と角丸を使用します。機密情報の保護設定は維持されます。変更後はシステム UI を再起動してください。</string>
 </resources>

@@ -359,6 +359,44 @@ public class ShadeDecorTest {
     }
   }
 
+  @Test public void expandedDateGrowsWhileTheClockAndReservedRowsStayStable() throws Exception {
+    Context context = RuntimeEnvironment.getApplication();
+    var runtime = new PanelRuntime(null, getClass().getClassLoader());
+    ShadeDecor decor = clockDecor(new FrameLayout(context), runtime, true);
+    decor.install();
+    FrameLayout host = decor.createHeaderHost(context);
+    LinearLayout row = (LinearLayout) host.getChildAt(0);
+    TextView compact = (TextView) row.getChildAt(0), date = (TextView) row.getChildAt(1);
+    TextView large = (TextView) host.getChildAt(1);
+    date.setText("Mon, Nov 30");
+    float compactDate = date.getTextSize(), compactTime = compact.getTextSize();
+    float largeTime = large.getTextSize();
+    Typeface largeFace = large.getTypeface();
+    int compactHeight = decor.headerHeight(), expandedHeight = decor.expandedHeight();
+    TextView expected = new TextView(context);
+    expected.setTextSize(16f);
+    for (float p : new float[]{0f, .49f, .5f, 1f, .6f, .49f, 0f}) {
+      decor.expansion(p);
+      decor.positionHeader(Float.NaN, 0f);
+      assertEquals(p >= .5f ? expected.getTextSize() : compactDate, date.getTextSize(), .001f);
+      assertEquals(compactTime, compact.getTextSize(), .001f);
+      assertEquals(largeTime, large.getTextSize(), 0f);
+      assertSame(largeFace, large.getTypeface());
+      assertEquals(compactHeight, decor.headerHeight());
+      assertEquals(expandedHeight, decor.expandedHeight());
+    }
+    decor.expansion(1f);
+    decor.positionHeader(Float.NaN, 0f);
+    date.setText("Tue, Dec 1"); // Native date ticks must still fit the compact size.
+    assertFalse(CompactClockSize.apply(compact, date, compactDate));
+    float midnightClock = compact.getTextSize();
+    decor.expansion(0f);
+    decor.positionHeader(Float.NaN, 0f);
+    assertEquals(compactDate, date.getTextSize(), .001f);
+    assertEquals(midnightClock, compact.getTextSize(), 0f);
+    decor.dispose();
+  }
+
   private static ShadeDecor clockDecor(FrameLayout frame, PanelRuntime runtime, boolean enabled)
       throws Exception {
     var setting = Android17StatusBar.class.getDeclaredField("enabled");

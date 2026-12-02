@@ -5,6 +5,13 @@ import android.app.Application;
 /** Entry points in scoped processes other than SystemUI. */
 final class OptionalHostHooks {
   static void install(ModuleEntry module, String packageName, ClassLoader loader) {
+    if ("com.oplus.screenshot".equals(packageName)) {
+      // SystemUI also loads this package for its resources. Its class loader
+      // cannot resolve the screenshot service and must never receive OEM hooks.
+      if (screenshotProcess(Application.getProcessName()))
+        module.installPart("aosp-screenshot-oem", () -> ScreenshotMenu.installOem(module, loader));
+      return;
+    }
     if (LauncherIconRefresh.PACKAGE.equals(packageName)) {
       if (LauncherIconRefresh.PACKAGE.equals(Application.getProcessName())) {
         module.installPart("launcher-icons", () -> LauncherIconRefresh.install(module, loader));
@@ -24,6 +31,11 @@ final class OptionalHostHooks {
       module.installPart("wireless-bluetooth-details", () -> new WirelessBluetoothDetailsHook(module, loader).install());
       return;
     }
+  }
+
+  static boolean screenshotProcess(String name) {
+    return ScreenshotMenu.PACKAGE.equals(name)
+        || (name != null && name.startsWith(ScreenshotMenu.PACKAGE + ":"));
   }
 
   private OptionalHostHooks() {}

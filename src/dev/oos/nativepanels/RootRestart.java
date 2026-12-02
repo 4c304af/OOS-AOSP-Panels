@@ -36,6 +36,33 @@ final class RootRestart {
           + "echo OOSNP_RESTART=OK\n"
           + "exit 0\n";
 
+  // A killed OEM screenshot process can be replaced by a prewarmed process that has
+  // not loaded the module. An explicit foreground launch gets a normal cold start.
+  // The settings Activity is protected by an OEM permission, so both starts must
+  // stay inside this verified root shell. No screenshot preference is changed.
+  private static final String SCREENSHOT_RESTART =
+      "if ! /system/bin/am force-stop --user current com.oplus.screenshot; then\n"
+          + "  echo OOSNP_RESTART=FAILED\n"
+          + "  exit 12\n"
+          + "fi\n"
+          + "oosnp_start_activity() {\n"
+          + "  oosnp_launch=$(/system/bin/am start -W --user current -n \"$1\" 2>&1) || return 1\n"
+          + "  case \"$oosnp_launch\" in\n"
+          + "    *\"Status: ok\"*) return 0 ;;\n"
+          + "    *) return 1 ;;\n"
+          + "  esac\n"
+          + "}\n"
+          + "oosnp_failed=0\n"
+          + "oosnp_start_activity com.oplus.screenshot/com.oplus.screenshot.setting.ScreenshotSettingActivity || oosnp_failed=1\n"
+          // Return even if the screenshot Activity failed or timed out after opening.
+          + "oosnp_start_activity dev.oos.nativepanels/.MainActivity || oosnp_failed=1\n"
+          + "if [ \"$oosnp_failed\" = 1 ]; then\n"
+          + "  echo OOSNP_RESTART=FAILED\n"
+          + "  exit 12\n"
+          + "fi\n"
+          + "echo OOSNP_RESTART=OK\n"
+          + "exit 0\n";
+
   private static String singleHostCommand(String processName) {
     return "if ! /system/bin/pidof " + processName + " >/dev/null; then\n"
           + "  echo OOSNP_RESTART=NOT_RUNNING\n"
@@ -93,6 +120,16 @@ final class RootRestart {
 
   static Result runLauncher(Process process, long authTimeoutMs, long commandTimeoutMs, BooleanSupplier allowed) {
     return run(process, authTimeoutMs, commandTimeoutMs, singleHostCommand(LauncherIconRefresh.PACKAGE), allowed);
+  }
+
+  /** Cold-starts the screenshot bridge, then returns to this app without stopping System UI. */
+  static Result restartScreenshot(BooleanSupplier allowed) throws IOException {
+    if (!allowed.getAsBoolean()) return Result.FAILED;
+    return runScreenshot(new ProcessBuilder("su").redirectErrorStream(true).start(), 60_000, 30_000, allowed);
+  }
+
+  static Result runScreenshot(Process process, long authTimeoutMs, long commandTimeoutMs, BooleanSupplier allowed) {
+    return run(process, authTimeoutMs, commandTimeoutMs, SCREENSHOT_RESTART, allowed);
   }
 
   static Result run(Process process, long authTimeoutMs, long commandTimeoutMs) {

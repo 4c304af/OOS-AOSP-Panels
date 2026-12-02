@@ -252,6 +252,30 @@ public class ScreenTest {
     assertTrue(CombinedQsSettings.enabled(context, key));
   }
 
+  @Test public void screenshotAndLockscreenSwitchesPersistIndependently() {
+    try (ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup()) {
+      MainActivity app = controller.get();
+      MaterialSwitch screenshot = app.getWindow().getDecorView().findViewWithTag(CombinedQsSettings.AOSP_SCREENSHOT_MENU);
+      MaterialSwitch lockscreen = app.getWindow().getDecorView().findViewWithTag(CombinedQsSettings.AOSP_LOCKSCREEN_NOTIFICATIONS);
+      assertFalse(screenshot.isChecked());
+      assertFalse(lockscreen.isChecked());
+      screenshot.performClick();
+      assertTrue(CombinedQsSettings.enabled(app, CombinedQsSettings.AOSP_SCREENSHOT_MENU));
+      assertFalse(CombinedQsSettings.enabled(app, CombinedQsSettings.AOSP_LOCKSCREEN_NOTIFICATIONS));
+      lockscreen.performClick();
+      controller.recreate();
+      app = controller.get();
+      screenshot = app.getWindow().getDecorView().findViewWithTag(CombinedQsSettings.AOSP_SCREENSHOT_MENU);
+      lockscreen = app.getWindow().getDecorView().findViewWithTag(CombinedQsSettings.AOSP_LOCKSCREEN_NOTIFICATIONS);
+      assertTrue(screenshot.isChecked());
+      assertTrue(lockscreen.isChecked());
+      screenshot.performClick();
+      assertFalse(CombinedQsSettings.enabled(app, CombinedQsSettings.AOSP_SCREENSHOT_MENU));
+      assertTrue(CombinedQsSettings.enabled(app, CombinedQsSettings.AOSP_LOCKSCREEN_NOTIFICATIONS));
+      assertFalse(readCombinedSetting(app));
+    }
+  }
+
   @Test public void oldEnabledMobileOrderSettingIsIgnoredAfterUpgrade() {
     String key = "mobile_type_before_signal";
     var context = org.robolectric.RuntimeEnvironment.getApplication();
@@ -397,7 +421,8 @@ public class ScreenTest {
 
   private void assertHomeSwitches(View decor) {
     String[] settings = {"combined_qs", CombinedQsSettings.HOME_BATTERY, CombinedQsSettings.ANDROID_17_STATUS_BAR,
-        CombinedQsSettings.HEADER_DATE_ENGLISH, CombinedQsSettings.PERMISSION_DIALOG,
+        CombinedQsSettings.HEADER_DATE_ENGLISH, CombinedQsSettings.AOSP_SCREENSHOT_MENU,
+        CombinedQsSettings.AOSP_LOCKSCREEN_NOTIFICATIONS, CombinedQsSettings.PERMISSION_DIALOG,
         CombinedQsSettings.BLUETOOTH_DETAILS, CombinedQsSettings.ABOUT_PHONE,
         CombinedQsSettings.LAUNCHER_ICONS};
     for (String key : Protocol.KEYS) assertTrue(key, decor.findViewWithTag(key) instanceof MaterialSwitch);

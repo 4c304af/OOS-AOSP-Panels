@@ -83,6 +83,9 @@ final class ShadeLayout {
   }
 
   void warn(Throwable failure) {
+    while ((failure instanceof java.lang.reflect.InvocationTargetException
+        || failure instanceof java.lang.reflect.UndeclaredThrowableException)
+        && failure.getCause() != null) failure = failure.getCause();
     String message = failure.toString();
     if (message.equals(warning)) return;
     warning = message;
@@ -594,6 +597,7 @@ final class ShadeLayout {
     runtime.settingsLaunch.panelState(open, value, restricted);
     open = value;
     lockedShade = restricted;
+    media.visibility(value && !restricted);
     ShadeDecor owner = decor.get();
     if (owner != null) owner.setOpen(value, restricted);
   }

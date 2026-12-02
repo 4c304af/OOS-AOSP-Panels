@@ -206,4 +206,14 @@
     <string name="launcher_restarted">已套用。返回桌面時會載入模組。</string>
     <string name="launcher_restart_failed">無法重啟桌面，請確認 root 授權後再試一次。</string>
     <string name="feature_unavailable">系統介面尚未載入這個功能。</string>
+    <string name="aosp_screenshot_menu">AOSP 螢幕截圖選單</string>
+    <string name="aosp_screenshot_menu_desc">截圖時顯示 Android 原生預覽、分享和編輯操作。啟用後請允許截圖應用程式的作用域請求，再重新啟動系統介面和截圖應用程式。</string>
+    <string name="screenshot_scope_requesting">請在 LSPosed 的作用域請求中允許「截圖」。</string>
+    <string name="screenshot_scope_ready">「截圖」作用域已就緒。請點按下方「重啟截圖應用程式」，再用頂部按鈕重啟系統介面。</string>
+    <string name="screenshot_scope_setup">點按「繼續設定」，將截圖應用程式加入模組作用域。</string>
+    <string name="restart_screenshot">重啟截圖應用程式</string>
+    <string name="screenshot_restarted">截圖應用程式已重新載入；若尚未重啟系統介面，請用頂部按鈕重啟一次。</string>
+    <string name="screenshot_restart_failed">無法重啟截圖應用程式，請確認 root 授權後重試。</string>
+    <string name="aosp_lockscreen_notifications">AOSP 鎖定畫面通知</string>
+    <string name="aosp_lockscreen_notifications_desc">在鎖定畫面使用 AOSP 通知背景和圓角，保留系統的敏感內容保護。變更後請重新啟動系統介面。</string>
 </resources>

@@ -1,0 +1,51 @@
+package dev.oos.nativepanels;
+
+import android.content.ContentProvider;
+import android.content.ContentValues;
+import android.content.Context;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageManager;
+import android.database.Cursor;
+import android.net.Uri;
+import android.os.Binder;
+import android.os.Bundle;
+
+/** The system screenshot app can read only its own feature switch. */
+public final class ScreenshotSettingsProvider extends ContentProvider {
+  @Override public boolean onCreate() { return true; }
+
+  static boolean allowedCaller(Context context, int uid) {
+    if (uid == context.getApplicationInfo().uid) return true;
+    PackageManager packages = context.getPackageManager();
+    String[] names = packages.getPackagesForUid(uid);
+    if (names == null) return false;
+    for (String name : names) {
+      if (!"com.oplus.screenshot".equals(name) && !"com.android.systemui".equals(name)) continue;
+      try {
+        ApplicationInfo app = packages.getApplicationInfo(name, 0);
+        if (app.uid == uid && (app.flags
+            & (ApplicationInfo.FLAG_SYSTEM | ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0) return true;
+      } catch (PackageManager.NameNotFoundException unavailable) { }
+    }
+    return false;
+  }
+
+  @Override public Bundle call(String method, String arg, Bundle extras) {
+    if (!allowedCaller(getContext(), Binder.getCallingUid()))
+      throw new SecurityException("Only the system screenshot app may read this switch");
+    if (!CombinedQsSettings.AOSP_SCREENSHOT_MENU.equals(method))
+      throw new IllegalArgumentException("Unknown screenshot setting");
+    Bundle result = new Bundle();
+    result.putBoolean(method, CombinedQsSettings.enabled(getContext(), method));
+    return result;
+  }
+
+  @Override public String getType(Uri uri) { return null; }
+  @Override public Cursor query(Uri uri, String[] projection, String selection,
+      String[] args, String sortOrder) { throw new UnsupportedOperationException(); }
+  @Override public Uri insert(Uri uri, ContentValues values) { throw new UnsupportedOperationException(); }
+  @Override public int update(Uri uri, ContentValues values, String where, String[] args) {
+    throw new UnsupportedOperationException();
+  }
+  @Override public int delete(Uri uri, String where, String[] args) { throw new UnsupportedOperationException(); }
+}

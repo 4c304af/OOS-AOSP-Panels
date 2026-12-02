@@ -20,7 +20,12 @@ final class CompactClockSize {
   private CompactClockSize() {}
 
   static boolean apply(TextView clock, TextView date) {
-    float dateSize = date.getTextSize();
+    return apply(clock, date, date.getTextSize());
+  }
+
+  // Expanded dates have a separate size. The small clock always fits the
+  // compact date's resolved pixel size, including while the date ticks open.
+  static boolean apply(TextView clock, TextView date, float dateSize) {
     if (!(dateSize > 0f) || !Float.isFinite(dateSize)) return false;
     String dateText = date.getText() == null ? "" : date.getText().toString();
     int dateInk = inkHeight(date.getPaint(), dateText);

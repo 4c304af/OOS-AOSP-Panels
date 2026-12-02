@@ -9,8 +9,19 @@ public final class PanelApplication extends Application {
   private BluetoothDetailsScope bluetoothDetailsScope;
   private AboutPhoneScope aboutPhoneScope;
   private OptionalSettingsScope launcherScope;
+  private OptionalSettingsScope screenshotScope;
 
   ScopeServiceConnection scopeService() { return scopeService; }
+
+  OptionalSettingsScope screenshotScope() {
+    if (screenshotScope == null) {
+      screenshotScope = new OptionalSettingsScope(this, CombinedQsSettings.AOSP_SCREENSHOT_MENU,
+          java.util.List.of("com.oplus.screenshot"),
+          OptionalSettingsScope.background("ScreenshotRestart", RootRestart::restartScreenshot), false);
+      screenshotScope.connect();
+    }
+    return screenshotScope;
+  }
 
   OptionalSettingsScope launcherScope() {
     if (launcherScope == null) {

@@ -5,9 +5,11 @@ import android.graphics.drawable.Icon;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
+import io.github.libxposed.api.XposedInterface;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
+import java.lang.ref.WeakReference;
 import java.util.Collections;
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -19,7 +21,8 @@ final class CombinedMedia {
   private final ShadeLayout layout;
   private final Handler main = new Handler(Looper.getMainLooper());
   private final MediaEntryBridge entries = new MediaEntryBridge();
-  private Object model, filter, listener, published;
+  private Object model, filter, listener, published, shadeVisible;
+  private Object compactVisibility, expandedVisibility;
   private MediaPlayerEvents playerEvents;
   private volatile Object repository;
   private Field userEntries;
@@ -27,6 +30,13 @@ final class CombinedMedia {
   private Method getState, setState, getEntries, getValue, getId, getToken, isPlaying,
       hasActive, hasAny, isSwipedAway, add, remove, addListener, removeListener;
   private boolean installed, rendered;
+  private String renderFailure = "none";
+  private final ThreadLocal<Boolean> inRenderer = ThreadLocal.withInitial(() -> false);
+  private final ThreadLocal<Object> rendererVisibility = new ThreadLocal<>();
+  private final Map<Object, Boolean> ownedModels = Collections.synchronizedMap(new WeakHashMap<>());
+  private WeakReference<Object> renderedModel = new WeakReference<>(null);
+  private String renderedFactory = "none";
+  private String legacyVisibility = "unknown";
   private record Feed(Object repository, Object interactor) {}
 
   enum Scenes {
@@ -70,8 +80,11 @@ final class CombinedMedia {
     Object base = modifier.getField("Companion").get(null);
     Method makeState = runtime.type("androidx.compose.runtime.SnapshotStateKt").getMethod("mutableStateOf$default", Object.class);
     published = makeState.invoke(null, (Object)null);
+    shadeVisible = makeState.invoke(null, false);
     getState = runtime.type("androidx.compose.runtime.State").getMethod("getValue");
     setState = runtime.type("androidx.compose.runtime.MutableState").getMethod("setValue", Object.class);
+    compactVisibility = visibilitySupplier(function, true);
+    expandedVisibility = visibilitySupplier(function, false);
     getValue = runtime.type("kotlinx.coroutines.flow.StateFlow").getMethod("getValue");
     Class<?> data = runtime.type(MEDIA + "controls.shared.model.MediaData");
     Class<?> repo = runtime.type(MEDIA + "remedia.data.repository.MediaRepositoryImpl");
@@ -84,6 +97,27 @@ final class CombinedMedia {
     Class<?> interactor = runtime.type(MEDIA + "remedia.domain.interactor.MediaInteractor");
     hasActive = interactor.getMethod("getHasActiveMedia");
     hasAny = interactor.getMethod("getHasAnyMedia");
+    // The slot factory can belong to a different native scope than the graph's
+    // repository provider. Observe only models created by this renderer so a
+    // report can distinguish an empty native model from a missing composition.
+    Class<?> playerModel = runtime.type(MEDIA + "remedia.ui.viewmodel.MediaViewModel");
+    Method initializeVisibility = playerModel.getMethod("setVisibility", function);
+    for (var constructor : playerModel.getDeclaredConstructors()) {
+      runtime.module.hook(constructor).setId("native-panels:media-model-source")
+          .setExceptionMode(XposedInterface.ExceptionMode.PROTECTIVE).intercept(chain -> {
+            Object result = chain.proceed();
+            if (Boolean.TRUE.equals(inRenderer.get())) {
+              ownedModels.put(chain.getThisObject(), Boolean.TRUE);
+              renderedModel = new WeakReference<>(chain.getThisObject());
+              // Populate the native model's first derived list with the same
+              // supplier the renderer's later LaunchedEffect will use.
+              Object visible = rendererVisibility.get();
+              if (visible != null) initializeVisibility.invoke(chain.getThisObject(), visible);
+            }
+            return result;
+          });
+    }
+    installCarouselVisibility(playerModel, renderer, style, behavior, function, modifier, composer);
     add = repo.getMethod("addCurrentUserMediaEntry", data);
     remove = repo.getMethod("removeCurrentUserMediaEntry", id, data);
     Class<?> scene = runtime.type("com.android.compose.animation.scene.ContentScope");
@@ -121,12 +155,20 @@ final class CombinedMedia {
         if (!scenes.visible(compact)) return null;
         Object placement = c.getArg(2) == null ? base : c.getArg(2);
         Object vmFactory = c.getArg(3), presentation = c.getArg(4), dismiss = c.getArg(5), uiBehavior = c.getArg(6);
-        Object visible = c.getArg(7), expansion = c.getArg(9);
-        rendered = true;
+        renderedFactory = vmFactory == null ? "null" : vmFactory.getClass().getName();
+        try { legacyVisibility = String.valueOf(progress.invoke(c.getArg(7))); }
+        catch (ReflectiveOperationException | RuntimeException unavailable) { legacyVisibility = unavailable.getClass().getSimpleName(); }
+        // The OEM supplier observes the legacy MediaHost, which this ROM leaves
+        // invisible when we render Compose media. MediaViewModel then freezes
+        // latestVersion at its initial empty list even though sessions exist.
+        // Read our snapshot state instead, so opening/locking invalidates that
+        // derived list and real cards can be published by the native model.
+        Object visible = compact ? compactVisibility : expandedVisibility;
+        Object expansion = c.getArg(9);
         if (scenes == Scenes.EXPANDED_ONLY) {
           // QuickSettingsContent already owns the grid's native fade and anchored translation.
           // An independent shared element with no visible QQS counterpart can switch in at the endpoint.
-          render.invoke(null, vmFactory, presentation, uiBehavior, dismiss, placement, visible, null,
+          renderMedia(render, vmFactory, presentation, uiBehavior, dismiss, placement, visible, null,
               where, expansion, composition, 0, 0x40);
           return null;
         }
@@ -147,7 +189,7 @@ final class CombinedMedia {
         Object block = Proxy.newProxyInstance(runtime.loader, new Class<?>[]{three}, (proxy, m, args) ->
             switch (m.getName()) {
               case "invoke" -> {
-                render.invoke(null, vmFactory, presentation, uiBehavior, dismiss, base, visible, null, where,
+                renderMedia(render, vmFactory, presentation, uiBehavior, dismiss, base, visible, null, where,
                     expansion, args[1], 0, 0x40);
                 yield unit;
               }
@@ -159,6 +201,9 @@ final class CombinedMedia {
         Object content = remember.invoke(null, 0x14c1d76, true, block, composition, 0x36);
         element.invoke(c.getArg(0), carousel, placement, content, composition, 0);
         return null;
+      } catch (Throwable failure) {
+        renderProblem(failure);
+        throw failure;
       } finally { end.invoke(composition); }
     });
     for (String name : new String[]{"getQqsMediaVisible", "getQsMediaVisible"}) {
@@ -199,6 +244,44 @@ final class CombinedMedia {
       removeListener = legacyFilter.getMethod("removeListener", listenerType);
     } catch (ReflectiveOperationException e) { layout.warn(e); }
     installed = true;
+  }
+
+  private void installCarouselVisibility(Class<?> playerModel, Class<?> renderer, Class<?> style,
+      Class<?> behavior, Class<?> function, Class<?> modifier, Class<?> composer) throws Exception {
+    Field playerInteractor = Reflect.field(playerModel, "interactor");
+    Field policy = Reflect.field(playerModel, "carouselVisibility");
+    Field lockscreen = Reflect.field(playerModel, "isOnLockscreen$delegate");
+    Object property = ((Object[])Reflect.field(playerModel, "$$delegatedProperties").get(null))[0];
+    Method readProperty = runtime.type("kotlin.properties.ReadOnlyProperty")
+        .getMethod("getValue", Object.class, runtime.type("kotlin.reflect.KProperty"));
+    Method allowLockscreen = runtime.type(MEDIA + "remedia.domain.interactor.MediaInteractor")
+        .getMethod("getAllowMediaOnLockscreen");
+    Class<?> visibility = runtime.type(MEDIA + "remedia.ui.viewmodel.MediaCarouselVisibility");
+    Object whenNotEmpty = visibility.getField("WhenNotEmpty").get(null);
+    Object whenActive = visibility.getField("WhenAnyCardIsActive").get(null);
+    runtime.module.hook(playerModel.getDeclaredMethod("isCarouselVisible"))
+        .setId("native-panels:media-keyguard-visibility")
+        .setExceptionMode(XposedInterface.ExceptionMode.PROTECTIVE).intercept(chain -> {
+          boolean original = (Boolean)chain.proceed();
+          Object player = chain.getThisObject();
+          if (!ownedModels.containsKey(player)) return original;
+          // The native DeviceEntry flow stays "not entered" on this ColorOS
+          // branch. Observe our shade snapshot so actual lock/unlock also
+          // invalidates AnimatedVisibility when that unused flow never changes.
+          getState.invoke(shadeVisible);
+          boolean actualLocked = runtime.locked();
+          boolean nativeLocked = (Boolean)readProperty.invoke(lockscreen.get(player), player, property);
+          if (actualLocked == nativeLocked) return original;
+          Object criterion = policy.get(player);
+          if (criterion != whenNotEmpty && criterion != whenActive) return original;
+          Object nativeInteractor = playerInteractor.get(player);
+          boolean eligible = (Boolean)(criterion == whenNotEmpty ? hasAny : hasActive).invoke(nativeInteractor);
+          boolean allowed = (Boolean)allowLockscreen.invoke(nativeInteractor);
+          return MediaVisibility.reconcileLockscreen(original, nativeLocked, actualLocked, eligible, allowed);
+        });
+    // This small getter can otherwise remain inlined in the AOT renderer.
+    runtime.module.deoptimize(renderer.getDeclaredMethod("CardCarousel", playerModel, style, behavior,
+        function, modifier, function, function, composer, int.class));
   }
 
   // The OOS media action carries the source Icon, but the Compose model discards its ID
@@ -265,6 +348,52 @@ final class CombinedMedia {
     return "qs_media_container_action_play".equals(entry) || "qs_media_container_action_pause".equals(entry);
   }
 
+  private void renderMedia(Method render, Object... args) throws Throwable {
+    boolean previous = inRenderer.get();
+    Object previousVisibility = rendererVisibility.get();
+    inRenderer.set(true);
+    rendererVisibility.set(args[5]);
+    try {
+      Reflect.invoke(render, null, args);
+      rendered = true;
+      renderFailure = "none";
+    } catch (Throwable failure) {
+      renderProblem(failure);
+      throw failure;
+    } finally {
+      inRenderer.set(previous);
+      if (previousVisibility == null) rendererVisibility.remove();
+      else rendererVisibility.set(previousVisibility);
+    }
+  }
+
+  private Object visibilitySupplier(Class<?> function, boolean compact) {
+    MediaVisibility visibility = new MediaVisibility(() -> {
+      try { return Boolean.TRUE.equals(getState.invoke(shadeVisible)); }
+      catch (ReflectiveOperationException unavailable) { return false; }
+    }, () -> {
+      try { return scenes(); }
+      catch (ReflectiveOperationException unavailable) { return Scenes.EMPTY; }
+    }, compact);
+    return Proxy.newProxyInstance(runtime.loader, new Class<?>[]{function}, (proxy, method, args) ->
+        switch (method.getName()) {
+          case "invoke" -> visibility.getAsBoolean();
+          case "equals" -> proxy == args[0];
+          case "hashCode" -> System.identityHashCode(proxy);
+          case "toString" -> "AOSP media scene visibility";
+          default -> throw new UnsupportedOperationException(method.getName());
+        });
+  }
+
+  private void renderProblem(Throwable failure) {
+    while ((failure instanceof java.lang.reflect.InvocationTargetException
+        || failure instanceof java.lang.reflect.UndeclaredThrowableException)
+        && failure.getCause() != null) failure = failure.getCause();
+    rendered = false;
+    renderFailure = failure.toString();
+    layout.warn(failure);
+  }
+
   static float mediaHeight(float compact, float expanded, float progress) {
     float t = Float.isFinite(progress) ? Math.max(0f, Math.min(1f, progress)) : 0f;
     return compact + (expanded - compact) * t;
@@ -279,10 +408,11 @@ final class CombinedMedia {
     return Scenes.fromCards(any, active, dismissed);
   }
 
-  void bind(Object owner) { stop(); model = owner; rendered = false; }
+  void bind(Object owner) { stop(); ownedModels.clear(); model = owner; rendered = false; }
 
   void start(Context context) {
     if (!installed || model == null || runtime.locked()) return;
+    visibility(true);
     if (listening) { refresh(); return; }
     try {
       if (Settings.Global.getInt(context.getContentResolver(), "qs_media_controls", 1) <= 0) return;
@@ -357,7 +487,13 @@ final class CombinedMedia {
     if (listening) stop();
   }
 
+  void visibility(boolean visible) {
+    if (shadeVisible != null) try { setState.invoke(shadeVisible, visible); }
+    catch (ReflectiveOperationException failure) { layout.warn(failure); }
+  }
+
   void stop() {
+    visibility(false);
     main.removeCallbacks(refresh);
     listening = false;
     Object oldListener = listener;
@@ -381,7 +517,32 @@ final class CombinedMedia {
     if (installed) {
       try { state = scenes().name(); } catch (ReflectiveOperationException ignored) {}
     }
+    String nativeModels = "pending";
+    try {
+      Object repo = repository;
+      int current = repo == null ? -1 : ((java.util.List<?>)Reflect.call(repo, "getCurrentMedia")).size();
+      Object player = renderedModel.get();
+      if (player == null) nativeModels = "current=" + current + " viewModel=none";
+      else {
+        Object interactor = Reflect.get(player, "interactor");
+        Object modelRepo = Reflect.call(interactor, "getRepository");
+        Object lockscreen = Reflect.get(player, "isOnLockscreen$delegate");
+        Object[] properties = (Object[])Reflect.field(player.getClass(), "$$delegatedProperties").get(null);
+        Method readProperty = runtime.type("kotlin.properties.ReadOnlyProperty")
+            .getMethod("getValue", Object.class, runtime.type("kotlin.reflect.KProperty"));
+        nativeModels = "current=" + current
+            + " modelCards=" + ((java.util.List<?>)Reflect.call(player, "getCards")).size()
+            + " modelSessions=" + ((java.util.List<?>)Reflect.call(interactor, "getSessions")).size()
+            + " carouselVisible=" + Reflect.call(player, "isCarouselVisible")
+            + " allowLockscreen=" + Reflect.call(interactor, "getAllowMediaOnLockscreen")
+            + " modelOnLockscreen=" + Reflect.invoke(readProperty, lockscreen, player, properties[0])
+            + " sameRepo=" + (repo == modelRepo)
+            + " repo=" + Integer.toHexString(System.identityHashCode(repo))
+            + "/" + Integer.toHexString(System.identityHashCode(modelRepo));
+      }
+    } catch (Throwable failure) { nativeModels = failure.toString(); }
     return "QS media: listening=" + listening + " bridged=" + entries.size()
-        + " nativeRendered=" + rendered + " scenes=" + state;
+        + " nativeRendered=" + rendered + " scenes=" + state + " renderError=" + renderFailure
+        + " nativeModels=" + nativeModels + " legacyVisible=" + legacyVisibility + " factory=" + renderedFactory;
   }
 }
