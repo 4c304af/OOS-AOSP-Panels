@@ -71,6 +71,34 @@ public class ScreenshotSettingsTest {
     assertThrows(SecurityException.class, () -> provider.call(key, null, null));
   }
 
+  @Test public void installedPhotosCanReadOnlyTheScreenshotSwitchAndItsUidCannotBeBorrowed() {
+    Context context = RuntimeEnvironment.getApplication();
+    String photos = "com.google.android.apps.photos";
+    install(photos, 10423, 0);
+    assertTrue(ScreenshotSettingsProvider.allowedCaller(context, 10423));
+    Shadows.shadowOf(context.getPackageManager()).setPackagesForUid(10424, photos);
+    assertFalse(ScreenshotSettingsProvider.allowedCaller(context, 10424));
+    ScreenshotSettingsProvider provider = Robolectric.setupContentProvider(ScreenshotSettingsProvider.class);
+    ShadowBinder.setCallingUid(10423);
+    String key = CombinedQsSettings.AOSP_SCREENSHOT_MENU;
+    CombinedQsSettings.setEnabled(context, key, true);
+    assertTrue(provider.call(key, null, null).getBoolean(key));
+    Bundle attempted = new Bundle();
+    attempted.putBoolean(key, false);
+    assertTrue(provider.call(key, null, attempted).getBoolean(key));
+    assertThrows(IllegalArgumentException.class,
+        () -> provider.call(CombinedQsSettings.HEADER_DATE_ENGLISH, null, null));
+    assertThrows(UnsupportedOperationException.class,
+        () -> provider.query(CombinedQsSettings.SCREENSHOT_URI, null, null, null, null));
+    assertThrows(UnsupportedOperationException.class,
+        () -> provider.insert(CombinedQsSettings.SCREENSHOT_URI, new android.content.ContentValues()));
+    assertThrows(UnsupportedOperationException.class,
+        () -> provider.delete(CombinedQsSettings.SCREENSHOT_URI, null, null));
+    assertThrows(UnsupportedOperationException.class,
+        () -> provider.update(CombinedQsSettings.SCREENSHOT_URI, new android.content.ContentValues(), null, null));
+    assertTrue(CombinedQsSettings.enabled(context, key));
+  }
+
   private static void install(String name, int uid, int flags) {
     PackageInfo info = new PackageInfo();
     info.packageName = name;

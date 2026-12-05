@@ -16,11 +16,21 @@ public final class PanelApplication extends Application {
   OptionalSettingsScope screenshotScope() {
     if (screenshotScope == null) {
       screenshotScope = new OptionalSettingsScope(this, CombinedQsSettings.AOSP_SCREENSHOT_MENU,
-          java.util.List.of("com.oplus.screenshot"),
+          screenshotPackages(),
           OptionalSettingsScope.background("ScreenshotRestart", RootRestart::restartScreenshot), false);
       screenshotScope.connect();
     }
     return screenshotScope;
+  }
+
+  private java.util.List<String> screenshotPackages() {
+    java.util.ArrayList<String> packages = new java.util.ArrayList<>();
+    packages.add("com.oplus.screenshot");
+    try {
+      getPackageManager().getApplicationInfo(PhotosEditorQuality.PACKAGE, 0);
+      packages.add(PhotosEditorQuality.PACKAGE);
+    } catch (android.content.pm.PackageManager.NameNotFoundException absent) { }
+    return packages;
   }
 
   OptionalSettingsScope launcherScope() {

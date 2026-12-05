@@ -93,6 +93,35 @@ public class ScreenshotScopeTest {
     }
   }
 
+  @Test public void installedPhotosIsRequestedWithoutRestartingOrClaimingItIsLoaded() {
+    PanelApplication app = (PanelApplication)RuntimeEnvironment.getApplication();
+    android.content.pm.PackageInfo photos = new android.content.pm.PackageInfo();
+    photos.packageName = "com.google.android.apps.photos";
+    photos.applicationInfo = new android.content.pm.ApplicationInfo();
+    photos.applicationInfo.packageName = photos.packageName;
+    org.robolectric.Shadows.shadowOf(app.getPackageManager()).installPackage(photos);
+    CombinedQsSettings.setEnabled(app, CombinedQsSettings.AOSP_SCREENSHOT_MENU, true);
+    OptionalSettingsScope scope = app.screenshotScope();
+    FakeBackend backend = new FakeBackend();
+    backend.packages = List.of("com.oplus.screenshot");
+    int[] restarts = {0};
+    ReflectionHelpers.setField(scope, "restarter", (OptionalSettingsScope.Restarter)
+        (allowed, result) -> restarts[0]++);
+    scope.bind(backend);
+    scope.request();
+    assertEquals(List.of(photos.packageName), backend.requested);
+    backend.result.approved(backend.requested);
+    ShadowLooper.idleMainLooper();
+    assertEquals(OptionalSettingsScope.State.MISSING, scope.state());
+    assertEquals(0, restarts[0]);
+    scope.request();
+    backend.packages = List.of("com.oplus.screenshot", photos.packageName);
+    backend.result.approved(backend.requested);
+    ShadowLooper.idleMainLooper();
+    assertEquals(OptionalSettingsScope.State.ADDED, scope.state());
+    assertEquals(0, restarts[0]);
+  }
+
   private static final class FakeBackend implements OptionalSettingsScope.Backend {
     List<String> packages = List.of(), requested;
     OptionalSettingsScope.Result result;

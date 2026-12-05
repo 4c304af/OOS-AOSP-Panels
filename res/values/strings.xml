@@ -207,12 +207,12 @@
     <string name="launcher_restart_failed">Could not restart the launcher. Check root access and try again.</string>
     <string name="feature_unavailable">System UI has not loaded this feature.</string>
     <string name="aosp_screenshot_menu">AOSP screenshot menu</string>
-    <string name="aosp_screenshot_menu_desc">Show the Android screenshot preview with sharing and editing actions. After enabling, approve the Screenshot scope request, then restart System UI and Screenshot.</string>
-    <string name="screenshot_scope_requesting">Approve Screenshot in the LSPosed scope request.</string>
-    <string name="screenshot_scope_ready">Screenshot is in scope. Restart Screenshot below, then restart System UI using the button above.</string>
-    <string name="screenshot_scope_setup">Tap Continue setup to add Screenshot to the module scope.</string>
+    <string name="aosp_screenshot_menu_desc">Show the Android screenshot preview with sharing and editing actions. Includes full-resolution screenshot previews in supported Google Photos versions. After setup, restart System UI and Screenshot; finish editing before closing and reopening Photos.</string>
+    <string name="screenshot_scope_requesting">Approve Screenshot and, if installed, Google Photos in the LSPosed scope request.</string>
+    <string name="screenshot_scope_ready">Scopes are added. Restart Screenshot below and System UI above. Finish any current edit, then close and reopen Google Photos.</string>
+    <string name="screenshot_scope_setup">Tap Continue setup to add Screenshot and, if installed, Google Photos to the module scope.</string>
     <string name="restart_screenshot">Restart Screenshot</string>
-    <string name="screenshot_restarted">Screenshot has been reloaded. Also restart System UI if you have not done so.</string>
+    <string name="screenshot_restarted">Screenshot has been reloaded. Also restart System UI. For Google Photos, finish editing before closing and reopening the app.</string>
     <string name="screenshot_restart_failed">Could not restart Screenshot. Check root access and try again.</string>
     <string name="aosp_lockscreen_notifications">AOSP lock screen notifications</string>
     <string name="aosp_lockscreen_notifications_desc">Use AOSP notification backgrounds and corners on the lock screen. Keep the system’s sensitive content protection. Restart System UI to apply.</string>

@@ -10,7 +10,7 @@ import android.net.Uri;
 import android.os.Binder;
 import android.os.Bundle;
 
-/** The system screenshot app can read only its own feature switch. */
+/** Screenshot hosts can read only the screenshot feature switch. */
 public final class ScreenshotSettingsProvider extends ContentProvider {
   @Override public boolean onCreate() { return true; }
 
@@ -20,11 +20,12 @@ public final class ScreenshotSettingsProvider extends ContentProvider {
     String[] names = packages.getPackagesForUid(uid);
     if (names == null) return false;
     for (String name : names) {
-      if (!"com.oplus.screenshot".equals(name) && !"com.android.systemui".equals(name)) continue;
+      boolean photos = PhotosEditorQuality.PACKAGE.equals(name);
+      if (!photos && !"com.oplus.screenshot".equals(name) && !"com.android.systemui".equals(name)) continue;
       try {
         ApplicationInfo app = packages.getApplicationInfo(name, 0);
-        if (app.uid == uid && (app.flags
-            & (ApplicationInfo.FLAG_SYSTEM | ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0) return true;
+        if (app.uid == uid && (photos || (app.flags
+            & (ApplicationInfo.FLAG_SYSTEM | ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0)) return true;
       } catch (PackageManager.NameNotFoundException unavailable) { }
     }
     return false;
@@ -32,7 +33,7 @@ public final class ScreenshotSettingsProvider extends ContentProvider {
 
   @Override public Bundle call(String method, String arg, Bundle extras) {
     if (!allowedCaller(getContext(), Binder.getCallingUid()))
-      throw new SecurityException("Only the system screenshot app may read this switch");
+      throw new SecurityException("Only screenshot hosts may read this switch");
     if (!CombinedQsSettings.AOSP_SCREENSHOT_MENU.equals(method))
       throw new IllegalArgumentException("Unknown screenshot setting");
     Bundle result = new Bundle();
