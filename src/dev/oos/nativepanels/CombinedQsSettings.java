@@ -47,6 +47,9 @@ final class CombinedQsSettings {
     if (saved && LAUNCHER_ICONS.equals(key)) {
       context.getContentResolver().notifyChange(LAUNCHER_URI, null);
     }
+    if (saved && AOSP_SCREENSHOT_MENU.equals(key)) {
+      context.getContentResolver().notifyChange(SCREENSHOT_URI, null);
+    }
     return saved;
   }
 

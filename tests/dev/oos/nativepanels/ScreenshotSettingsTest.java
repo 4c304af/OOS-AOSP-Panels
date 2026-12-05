@@ -5,6 +5,7 @@ import android.content.Context;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
 import android.os.Bundle;
+import android.database.ContentObserver;
 import org.junit.After;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -19,6 +20,23 @@ import org.robolectric.shadows.ShadowBinder;
 @Config(sdk = 35)
 public class ScreenshotSettingsTest {
   @After public void resetIdentity() { ShadowBinder.reset(); }
+
+  @Test public void changingScreenshotSelectionNotifiesTheWarmupHostWithoutUnrelatedChanges() {
+    Context context = RuntimeEnvironment.getApplication();
+    int[] changed = {0};
+    ContentObserver observer = new ContentObserver(null) {
+      @Override public void onChange(boolean selfChange) { changed[0]++; }
+    };
+    context.getContentResolver().registerContentObserver(CombinedQsSettings.SCREENSHOT_URI, false, observer);
+    try {
+      assertTrue(CombinedQsSettings.setEnabled(context, CombinedQsSettings.AOSP_SCREENSHOT_MENU, true));
+      assertEquals(1, changed[0]);
+      assertTrue(CombinedQsSettings.setEnabled(context, CombinedQsSettings.AOSP_LOCKSCREEN_NOTIFICATIONS, true));
+      assertEquals(1, changed[0]);
+      assertTrue(CombinedQsSettings.setEnabled(context, CombinedQsSettings.AOSP_SCREENSHOT_MENU, false));
+      assertEquals(2, changed[0]);
+    } finally { context.getContentResolver().unregisterContentObserver(observer); }
+  }
 
   @Test public void systemScreenshotIdentityIsRequiredAndCannotBeBorrowed() {
     Context context = RuntimeEnvironment.getApplication();

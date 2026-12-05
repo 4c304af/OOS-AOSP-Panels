@@ -59,6 +59,7 @@ final class AospNetworkTypeArtwork {
       case "5GE" -> R.drawable.aosp17_5g_e_mobiledata;
       case "5G" -> R.drawable.aosp17_5g_mobiledata;
       case "5G+" -> R.drawable.aosp17_5g_plus_mobiledata;
+      case "5GA", "5G-A", "5G_A", "5G\u2010A", "5G\u2011A" -> R.drawable.aosp17_5g_a_mobiledata;
       default -> 0; // Carrier brands and unsupported labels keep their actual native rendering.
     };
   }

@@ -10,6 +10,7 @@ import android.content.IntentFilter;
 import android.content.ServiceConnection;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
+import android.database.ContentObserver;
 import android.os.Bundle;
 import android.os.Binder;
 import android.os.Handler;
@@ -18,6 +19,7 @@ import android.os.Looper;
 import android.os.Message;
 import android.os.Messenger;
 import android.os.Parcelable;
+import android.os.PowerManager;
 import android.os.SystemClock;
 import android.util.Log;
 import io.github.libxposed.api.XposedInterface;
@@ -45,6 +47,8 @@ final class ScreenshotMenu {
   private Constructor<?> requestBuilder;
   private Method build;
   private boolean registered, enabled;
+  private ScreenshotServiceWarmup warmup;
+  private long lastPrepareMs = -1;
   private int captures, saved, failed;
   private String state = "not attached";
 
@@ -97,11 +101,52 @@ final class ScreenshotMenu {
       registered = true;
       state = enabled ? "ready" : "disabled";
     } catch (RuntimeException failure) { fail(failure); }
+    if (registered) {
+      try { installWarmup(host); }
+      catch (RuntimeException unavailable) {
+        if (warmup != null) warmup.close("setup unavailable");
+        runtime.module.log(Log.WARN, "OOSNativePanels", "Optional screenshot warmup", unavailable);
+      }
+    }
+  }
+
+  private void installWarmup(Context host) {
+    warmup = new ScreenshotServiceWarmup(host, runtime.main, NATIVE);
+    host.getContentResolver().registerContentObserver(CombinedQsSettings.SCREENSHOT_URI, false,
+        new ContentObserver(runtime.main) {
+          @Override public void onChange(boolean selfChange) { refreshWarmup(); }
+        });
+    IntentFilter screen = new IntentFilter(Intent.ACTION_SCREEN_ON);
+    screen.addAction(Intent.ACTION_SCREEN_OFF);
+    screen.addAction(Intent.ACTION_USER_UNLOCKED);
+    host.registerReceiver(new BroadcastReceiver() {
+      @Override public void onReceive(Context ignored, Intent intent) {
+        if (Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) {
+          if (pending.isEmpty()) warmup.close("screen off");
+        } else refreshWarmup();
+      }
+    }, screen, null, runtime.main, Context.RECEIVER_NOT_EXPORTED);
+    // Let SystemUI finish its own startup. Binding initializes the separate
+    // native screenshot process but does not capture, save, or show anything.
+    runtime.main.post(this::refreshWarmup);
+  }
+
+  private boolean interactive() {
+    PowerManager power = context.getSystemService(PowerManager.class);
+    return power == null || power.isInteractive();
+  }
+
+  private void refreshWarmup() {
+    enabled = setting(context, CombinedQsSettings.URI);
+    if (!enabled) warmup.close("disabled or settings unavailable");
+    else if (interactive()) warmup.start();
+    else if (pending.isEmpty()) warmup.close("screen off");
   }
 
   boolean refreshEnabled(Context host, int sender) {
     if (!allowedSender(host, sender)) return false;
     enabled = setting(host, CombinedQsSettings.URI);
+    if (!enabled && warmup != null) warmup.close("disabled or settings unavailable");
     state = enabled ? "ready" : "disabled or settings unavailable";
     return enabled;
   }
@@ -224,18 +269,19 @@ final class ScreenshotMenu {
   }
 
   private final class Session implements ServiceConnection {
+    final long started = SystemClock.elapsedRealtime();
     final String id;
     final Parcelable request;
     final Handoff handoff;
     BroadcastReceiver.PendingResult reply;
     Messenger service;
-    boolean bound;
+    boolean bound, completed;
     final Runnable prepareTimeout = () -> close();
     final Runnable abandonTimeout = () -> close();
     final Messenger result = new Messenger(new Handler(Looper.getMainLooper(), message -> {
       if (message.what == 1) {
         if (message.obj != null) saved++; else failed++;
-      } else if (message.what == 2) close();
+      } else if (message.what == 2) { completed = true; close(); }
       return true;
     }));
 
@@ -258,7 +304,11 @@ final class ScreenshotMenu {
       runtime.main.removeCallbacks(prepareTimeout);
       if (!handoff.ready()) { close(); return; }
       service = new Messenger(binder);
-      diagnostic("Screenshot native service connected");
+      // This capture owns its independent bind now. Releasing the speculative
+      // connection cannot invoke native onUnbind/removeWindows underneath it.
+      if (warmup != null) warmup.close("capture owns service");
+      lastPrepareMs = SystemClock.elapsedRealtime() - started;
+      diagnostic("Screenshot native service connected in " + lastPrepareMs + "ms");
       if (reply != null) {
         reply.setResultCode(1);
         reply.finish();
@@ -295,6 +345,13 @@ final class ScreenshotMenu {
       pending.remove(id, this);
       if (reply != null) { reply.setResultCode(0); reply.finish(); reply = null; }
       if (bound) {
+        // Keep a completed capture's process warm for the next capture, while
+        // the real session still owns its bind. Never restart after a failed
+        // prepare, a disabled setting, or an off-screen session.
+        if (warmup != null && pending.isEmpty()) {
+          if (completed && enabled && interactive()) warmup.start();
+          else if (!interactive()) warmup.close("screen off");
+        }
         bound = false;
         try { context.unbindService(this); }
         catch (IllegalArgumentException ignored) {}
@@ -310,6 +367,8 @@ final class ScreenshotMenu {
 
   String report() {
     return "AOSP screenshot: enabled=" + enabled + " state=" + state + " active=" + pending.size()
-        + " captures/saved/failed=" + captures + "/" + saved + "/" + failed;
+        + " captures/saved/failed=" + captures + "/" + saved + "/" + failed
+        + " lastPrepareMs=" + lastPrepareMs
+        + (warmup == null ? "" : " " + warmup.report());
   }
 }

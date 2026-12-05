@@ -4,6 +4,7 @@ dev.oos.nativepanels:drawable/aosp17_4g_lte_mobiledata = 0x7f070079
 dev.oos.nativepanels:drawable/aosp17_4g_lte_plus_mobiledata = 0x7f07007a
 dev.oos.nativepanels:drawable/aosp17_4g_mobiledata = 0x7f07007b
 dev.oos.nativepanels:drawable/aosp17_4g_plus_mobiledata = 0x7f07007c
+dev.oos.nativepanels:drawable/aosp17_5g_a_mobiledata = 0x7f070086
 dev.oos.nativepanels:drawable/aosp17_5g_e_mobiledata = 0x7f07007d
 dev.oos.nativepanels:drawable/aosp17_5g_mobiledata = 0x7f07007e
 dev.oos.nativepanels:drawable/aosp17_5g_plus_mobiledata = 0x7f07007f
