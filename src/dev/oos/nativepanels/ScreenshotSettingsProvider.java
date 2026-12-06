@@ -3,6 +3,7 @@ package dev.oos.nativepanels;
 import android.content.ContentProvider;
 import android.content.ContentValues;
 import android.content.Context;
+import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
@@ -12,7 +13,20 @@ import android.os.Bundle;
 
 /** Screenshot hosts can read only the screenshot feature switch. */
 public final class ScreenshotSettingsProvider extends ContentProvider {
-  @Override public boolean onCreate() { return true; }
+  @Override public boolean onCreate() {
+    makeVisibleToPhotos(getContext());
+    return true;
+  }
+
+  static void makeVisibleToPhotos(Context context) {
+    try {
+      context.getPackageManager().getApplicationInfo(PhotosEditorQuality.PACKAGE, 0);
+      // Photos cannot declare queries for third-party modules. A precise read URI
+      // grant establishes provider visibility; call() still checks the UID and key.
+      context.grantUriPermission(PhotosEditorQuality.PACKAGE, CombinedQsSettings.SCREENSHOT_URI,
+          Intent.FLAG_GRANT_READ_URI_PERMISSION);
+    } catch (PackageManager.NameNotFoundException | RuntimeException unavailable) { }
+  }
 
   static boolean allowedCaller(Context context, int uid) {
     if (uid == context.getApplicationInfo().uid) return true;

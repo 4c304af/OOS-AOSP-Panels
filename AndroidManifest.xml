@@ -16,7 +16,7 @@
         <provider android:name=".CombinedQsSettingsProvider" android:authorities="dev.oos.nativepanels.combinedqs"
             android:permission="android.permission.STATUS_BAR_SERVICE" android:directBootAware="true" android:exported="true" />
         <provider android:name=".ScreenshotSettingsProvider" android:authorities="dev.oos.nativepanels.screenshot"
-            android:directBootAware="true" android:exported="true" />
+            android:directBootAware="true" android:exported="true" android:grantUriPermissions="true" />
         <provider android:name=".PermissionDialogSettingsProvider" android:authorities="dev.oos.nativepanels.permissiondialog"
             android:directBootAware="true" android:exported="true" />
         <provider android:name=".BluetoothDetailsSettingsProvider" android:authorities="dev.oos.nativepanels.bluetoothsettings"

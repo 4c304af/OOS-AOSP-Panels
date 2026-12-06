@@ -37,6 +37,7 @@ final class PhotosEditorQuality {
   private final Bindings bindings;
   private final Map<Object, Session> pending = new WeakHashMap<>();
   private final AtomicInteger logBudget = new AtomicInteger(12);
+  private static final AtomicInteger settingsLogBudget = new AtomicInteger(3);
   private volatile Session current;
   private Application observed;
 
@@ -180,8 +181,18 @@ final class PhotosEditorQuality {
     try {
       Bundle result = context.getContentResolver().call(CombinedQsSettings.SCREENSHOT_URI,
           CombinedQsSettings.AOSP_SCREENSHOT_MENU, null, null);
+      if (result == null) settingNote("empty response");
+      else if (!result.getBoolean(CombinedQsSettings.AOSP_SCREENSHOT_MENU, false)) settingNote("switch off");
       return result != null && result.getBoolean(CombinedQsSettings.AOSP_SCREENSHOT_MENU, false);
-    } catch (RuntimeException | LinkageError unavailable) { return false; }
+    } catch (RuntimeException | LinkageError unavailable) {
+      settingNote(unavailable.getClass().getSimpleName() + ": " + unavailable.getMessage());
+      return false;
+    }
+  }
+
+  private static void settingNote(String reason) {
+    if (settingsLogBudget.getAndDecrement() > 0)
+      Log.i("OOSNativePanels", "photos-preview settings=" + reason);
   }
 
   /** Accept only the observed ORIGINAL/NONE wrapper, or a single external MediaStore image row. */

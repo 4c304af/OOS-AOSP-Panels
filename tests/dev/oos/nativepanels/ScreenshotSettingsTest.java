@@ -2,6 +2,9 @@ package dev.oos.nativepanels;
 
 import static org.junit.Assert.*;
 import android.content.Context;
+import android.content.ContextWrapper;
+import android.content.Intent;
+import android.net.Uri;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
 import android.os.Bundle;
@@ -97,6 +100,31 @@ public class ScreenshotSettingsTest {
     assertThrows(UnsupportedOperationException.class,
         () -> provider.update(CombinedQsSettings.SCREENSHOT_URI, new android.content.ContentValues(), null, null));
     assertTrue(CombinedQsSettings.enabled(context, key));
+  }
+
+  @Test public void photosVisibilityUsesOnlyOneExactReadGrantAndFailsWithoutTheApp() {
+    Context context = RuntimeEnvironment.getApplication();
+    java.util.List<String> recipients = new java.util.ArrayList<>();
+    java.util.List<Uri> uris = new java.util.ArrayList<>();
+    java.util.List<Integer> flags = new java.util.ArrayList<>();
+    Context grantContext = new ContextWrapper(context) {
+      @Override public void grantUriPermission(String target, Uri uri, int mode) {
+        recipients.add(target); uris.add(uri); flags.add(mode);
+      }
+    };
+    ScreenshotSettingsProvider.makeVisibleToPhotos(grantContext);
+    assertTrue(recipients.isEmpty());
+    install("com.google.android.apps.photos", 10423, 0);
+    ScreenshotSettingsProvider.makeVisibleToPhotos(grantContext);
+    assertEquals(java.util.List.of("com.google.android.apps.photos"), recipients);
+    assertEquals(java.util.List.of(CombinedQsSettings.SCREENSHOT_URI), uris);
+    assertEquals(java.util.List.of(Intent.FLAG_GRANT_READ_URI_PERMISSION), flags);
+    Context denied = new ContextWrapper(context) {
+      @Override public void grantUriPermission(String target, Uri uri, int mode) {
+        throw new SecurityException("visibility unavailable");
+      }
+    };
+    ScreenshotSettingsProvider.makeVisibleToPhotos(denied);
   }
 
   private static void install(String name, int uid, int flags) {
