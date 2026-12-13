@@ -33,7 +33,7 @@ public class Android17StatusBarTest {
     assertEquals(32, image.getMeasuredHeight());
 
     Glyph art = new Glyph(34, 24);
-    var replacement = StatusIconMetrics.signal(image, art, 17f / 12f);
+    var replacement = StatusIconMetrics.signal(image, art, 17f / 12f, StatusIconMetrics.sp(image, 12f));
     image.setImageDrawable(replacement);
     image.measure(0, 0);
     int height = StatusIconMetrics.sp(image, 12f);
@@ -51,7 +51,7 @@ public class Android17StatusBarTest {
     image.setMinimumWidth(60);
     image.setPadding(3, 4, 5, 6);
     Glyph art = new Glyph(34, 24);
-    var replacement = StatusIconMetrics.signal(image, art, 17f / 12f);
+    var replacement = StatusIconMetrics.signal(image, art, 17f / 12f, StatusIconMetrics.sp(image, 12f));
     image.setImageDrawable(replacement);
     image.measure(0, 0);
     int height = StatusIconMetrics.sp(image, 12f);

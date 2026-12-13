@@ -80,7 +80,8 @@ public class StatusIconMetricsTest {
     try {
       for (float scale : new float[]{1f, 1.3f}) {
         context.getResources().getDisplayMetrics().scaledDensity = oldScaledDensity * scale;
-        var drawable = StatusIconMetrics.signal(image, new ColorDrawable(), 17f / 12f);
+        var drawable = StatusIconMetrics.signal(image, new ColorDrawable(), 17f / 12f,
+            StatusIconMetrics.sp(image, 12f));
         int height = StatusIconMetrics.sp(image, 12f);
         assertEquals(height, drawable.getIntrinsicHeight());
         assertEquals(Math.round(height * 17f / 12f), drawable.getIntrinsicWidth());

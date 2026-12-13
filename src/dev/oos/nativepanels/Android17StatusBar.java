@@ -116,7 +116,8 @@ final class Android17StatusBar {
           if (signalId != 0 && icon.getId() == signalId && hasIntrinsicSize(host)) {
             Drawable art = icon.getContext().getDrawable(artId);
             icon.setImageDrawable(StatusIconMetrics.signal(icon, art,
-                art.getIntrinsicWidth() / (float)art.getIntrinsicHeight()));
+                art.getIntrinsicWidth() / (float)art.getIntrinsicHeight(),
+                StatusIconMetrics.signalHeight(icon, false)));
             View group = StatusIconMetrics.namedAncestor(icon, "wifi_group");
             if (group != null) StatusIconMetrics.group(group);
             wifiStyled = true;

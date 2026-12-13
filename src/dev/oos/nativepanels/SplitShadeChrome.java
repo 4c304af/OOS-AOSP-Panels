@@ -29,11 +29,44 @@ final class SplitShadeChrome {
     return frame;
   }
 
+  private static int listId;
+  static View notificationList(View frame) {
+    if (listId == 0) listId = frame.getResources().getIdentifier("notification_stack_scroller", "id", Protocol.TARGET);
+    int id = listId;
+    return id == 0 ? null : frame.getRootView().findViewById(id);
+  }
+
+  // Tablets keep both panes in one centred column, so a narrow QS pane alone does
+  // not mean a two-pane shade. Only opposite sides of the window prove the split.
+  static boolean separated(int qsLeft, int qsWidth, int listLeft, int listWidth, int window) {
+    if (window <= 0 || qsWidth <= 0 || listWidth <= 0) return true;
+    float middle = window / 2f;
+    int qsCentre = qsLeft + qsWidth / 2, listCentre = listLeft + listWidth / 2;
+    return (qsCentre > middle && listCentre < middle) || (qsCentre < middle && listCentre > middle);
+  }
+
+  private static final int[][] paneAt = {new int[2], new int[2]};
+
+  // null: the ROM must decide. A full-width list carries no side information and
+  // an unplaced pane says nothing about the layout that is being measured.
+  static Boolean separatedPanes(View frame) {
+    View slot = qsSlot(frame), list = notificationList(frame);
+    if (slot == frame || list == null || slot.getWidth() <= 0 || list.getWidth() <= 0) return null;
+    int window = frame.getRootView().getWidth();
+    if (window <= 0 || !narrow(list.getWidth(), window)) return null;
+    slot.getLocationInWindow(paneAt[0]);
+    list.getLocationInWindow(paneAt[1]);
+    return separated(paneAt[0][0], slot.getWidth(), paneAt[1][0], list.getWidth(), window);
+  }
+
   static boolean split(View frame, boolean reported) {
     if (!landscape(frame)) return false;
     View root = frame.getRootView();
     if (root.getWidth() <= root.getHeight()) return false;
-    return reported || narrow(frame.getWidth(), root.getWidth()) || narrow(qsSlot(frame).getWidth(), root.getWidth());
+    if (!reported && !narrow(frame.getWidth(), root.getWidth())
+        && !narrow(qsSlot(frame).getWidth(), root.getWidth())) return false;
+    Boolean separated = separatedPanes(frame);
+    return separated == null || separated;
   }
 
   static boolean narrow(int pane, int window) {

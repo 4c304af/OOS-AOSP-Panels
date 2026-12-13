@@ -252,6 +252,36 @@ public class ScreenTest {
     assertTrue(CombinedQsSettings.enabled(context, key));
   }
 
+  @Test public void credentialEntrySwitchPersistsWithoutChangingOtherLockscreenFeatures() {
+    android.content.Context context = org.robolectric.RuntimeEnvironment.getApplication();
+    String key = CombinedQsSettings.AOSP_CREDENTIAL_BOUNCER;
+    assertFalse(CombinedQsSettings.enabled(context, key));
+    CombinedQsSettings.setEnabled(context, CombinedQsSettings.AOSP_LOCKSCREEN_NOTIFICATIONS, true);
+    CombinedQsSettings.setEnabled(context, CombinedQsSettings.AOSP_SCREENSHOT_MENU, true);
+    try (ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup()) {
+      MainActivity app = controller.get();
+      MaterialSwitch credential = app.getWindow().getDecorView().findViewWithTag(key);
+      assertFalse(credential.isChecked());
+      credential.performClick();
+      assertTrue(CombinedQsSettings.enabled(app, key));
+      assertTrue(CombinedQsSettings.enabled(app, CombinedQsSettings.AOSP_LOCKSCREEN_NOTIFICATIONS));
+      assertTrue(CombinedQsSettings.enabled(app, CombinedQsSettings.AOSP_SCREENSHOT_MENU));
+      controller.recreate();
+      app = controller.get();
+      credential = app.getWindow().getDecorView().findViewWithTag(key);
+      assertTrue(credential.isChecked());
+      credential.performClick();
+      assertFalse(CombinedQsSettings.enabled(app, key));
+      assertTrue(CombinedQsSettings.enabled(app, CombinedQsSettings.AOSP_LOCKSCREEN_NOTIFICATIONS));
+      assertTrue(CombinedQsSettings.enabled(app, CombinedQsSettings.AOSP_SCREENSHOT_MENU));
+    }
+    CombinedQsSettingsProvider provider = Robolectric.setupContentProvider(CombinedQsSettingsProvider.class);
+    android.os.Bundle attempted = new android.os.Bundle();
+    attempted.putBoolean(key, true);
+    assertFalse(provider.call(key, null, attempted).getBoolean(key));
+    assertFalse(CombinedQsSettings.enabled(context, key));
+  }
+
   @Test public void screenshotAndLockscreenSwitchesPersistIndependently() {
     try (ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup()) {
       MainActivity app = controller.get();
@@ -422,7 +452,8 @@ public class ScreenTest {
   private void assertHomeSwitches(View decor) {
     String[] settings = {"combined_qs", CombinedQsSettings.HOME_BATTERY, CombinedQsSettings.ANDROID_17_STATUS_BAR,
         CombinedQsSettings.HEADER_DATE_ENGLISH, CombinedQsSettings.AOSP_SCREENSHOT_MENU,
-        CombinedQsSettings.AOSP_LOCKSCREEN_NOTIFICATIONS, CombinedQsSettings.PERMISSION_DIALOG,
+        CombinedQsSettings.AOSP_LOCKSCREEN_NOTIFICATIONS, CombinedQsSettings.AOSP_CREDENTIAL_BOUNCER,
+        CombinedQsSettings.PERMISSION_DIALOG,
         CombinedQsSettings.BLUETOOTH_DETAILS, CombinedQsSettings.ABOUT_PHONE,
         CombinedQsSettings.LAUNCHER_ICONS};
     for (String key : Protocol.KEYS) assertTrue(key, decor.findViewWithTag(key) instanceof MaterialSwitch);

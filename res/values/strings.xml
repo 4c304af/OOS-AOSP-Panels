@@ -216,4 +216,6 @@
     <string name="screenshot_restart_failed">Could not restart Screenshot. Check root access and try again.</string>
     <string name="aosp_lockscreen_notifications">AOSP lock screen notifications</string>
     <string name="aosp_lockscreen_notifications_desc">Use AOSP notification backgrounds and corners on the lock screen. Keep the system’s sensitive content protection. Restart System UI to apply.</string>
+    <string name="aosp_credential_bouncer">AOSP PIN, password and pattern</string>
+    <string name="aosp_credential_bouncer_desc">Use the built-in AOSP lock screen PIN, password and pattern entry screens. Restart System UI after changing this option.</string>
 </resources>

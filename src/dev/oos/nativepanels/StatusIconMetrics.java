@@ -17,8 +17,23 @@ final class StatusIconMetrics {
         view.getResources().getDisplayMetrics()));
   }
 
-  static Drawable signal(ImageView view, Drawable art, float aspectRatio) {
-    int height = Math.max(1, sp(view, 12f));
+  // Phones retain the confirmed 12sp artwork. Tablets use the ROM dimensions to
+  // align the signal artwork with their larger native status icons.
+  static int signalHeight(View view, boolean mobile) {
+    int fallback = Math.max(1, sp(view, 12f));
+    if (view.getResources().getConfiguration().smallestScreenWidthDp < 600) return fallback;
+    try {
+      String name = mobile ? "status_bar_mobile_signal_size" : "status_bar_wifi_signal_size";
+      int id = view.getResources().getIdentifier(name, "dimen", Protocol.TARGET);
+      if (id != 0) {
+        float size = view.getResources().getDimension(id);
+        if (Float.isFinite(size) && size > 0f) return Math.max(1, Math.round(size));
+      }
+    } catch (RuntimeException ignored) { /* Keep the fixed fallback. */ }
+    return fallback;
+  }
+
+  static Drawable signal(ImageView view, Drawable art, float aspectRatio, int height) {
     int width = Math.max(1, Math.round(height * aspectRatio));
     view.setAdjustViewBounds(true);
     view.setScaleType(ImageView.ScaleType.FIT_CENTER);
@@ -39,7 +54,7 @@ final class StatusIconMetrics {
     // from 17dp to 21dp. Read its aspect ratio after the native level decoder.
     glyph.setLevel(state);
     Drawable result = signal(view, glyph,
-        levels.getIntrinsicWidth() / (float)levels.getIntrinsicHeight());
+        levels.getIntrinsicWidth() / (float)levels.getIntrinsicHeight(), signalHeight(view, true));
     result.setLevel(state);
     return result;
   }
@@ -71,7 +86,8 @@ final class StatusIconMetrics {
     if (!(child instanceof ImageView image)
         || !(image.getDrawable() instanceof NativeIconDrawable nativeIcon)) return;
     int level = nativeIcon.getLevel();
-    Drawable refreshed = signal(image, nativeIcon.getDrawable(), nativeIcon.aspectRatio);
+    Drawable refreshed = signal(image, nativeIcon.getDrawable(), nativeIcon.aspectRatio,
+        signalHeight(image, mobile));
     image.setImageDrawable(refreshed);
     refreshed.setLevel(level);
     View group = named(root, mobile ? "mobile_group" : "wifi_group");

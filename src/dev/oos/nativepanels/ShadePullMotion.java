@@ -98,7 +98,9 @@ final class ShadePullMotion {
     Object owner = list == null ? null : panel.get(list);
     if (owner == null || bouncer.getBoolean(owner) || fromHeadsUp.getBoolean(owner) || pinned.getBoolean(list)
         || headsUpAway.getBoolean(list) || (Boolean)headsUp.invoke(list)) return Pane.STOCK;
-    return split.getBoolean(controller) ? Pane.SPLIT : Pane.PORTRAIT;
+    // A wide tablet reports the split shade but places both panes in one centred
+    // column. Follow the measured pane geometry so the rows animate with the tiles.
+    return split.getBoolean(controller) && runtime.combinedQs.layout.splitShade() ? Pane.SPLIT : Pane.PORTRAIT;
   }
 
   XposedInterface.Hooker openingScrollHook(Class<?> list) throws ReflectiveOperationException {

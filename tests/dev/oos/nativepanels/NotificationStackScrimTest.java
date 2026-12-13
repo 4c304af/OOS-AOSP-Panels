@@ -4,14 +4,19 @@ import static org.junit.Assert.assertEquals;
 import org.junit.Test;
 
 public class NotificationStackScrimTest {
-  @Test public void splitNotificationsFollowOnlyTheShadeAndPortraitFadesWithQs() {
-    assertEquals(128, NotificationStackScrim.surfaceAlpha(1f, 1f, true));
-    assertEquals(128, NotificationStackScrim.surfaceAlpha(1f, 0f, true));
-    assertEquals(52, NotificationStackScrim.surfaceAlpha(.5f, 1f, true));
+  @Test public void splitNotificationsFollowTheShadeAndKeepTheOpaqueHandoffSurface() {
+    assertEquals(255, NotificationStackScrim.surfaceAlpha(1f, 1f, true));
+    assertEquals(255, NotificationStackScrim.surfaceAlpha(1f, 0f, true));
+    assertEquals(104, NotificationStackScrim.surfaceAlpha(.5f, 1f, true));
     assertEquals(0, NotificationStackScrim.surfaceAlpha(0f, 1f, true));
     assertEquals(0, NotificationStackScrim.surfaceAlpha(Float.NaN, 1f, true));
-    assertEquals(128, NotificationStackScrim.surfaceAlpha(1f, 0f, false));
-    assertEquals(0, NotificationStackScrim.surfaceAlpha(1f, 1f, false));
+  }
+  @Test public void singleColumnKeepsItsBackgroundWhileQuickSettingsExpand() {
+    for (float qs : new float[]{0f, .2f, .5f, 1f}) {
+      assertEquals(255, NotificationStackScrim.surfaceAlpha(1f, qs, false));
+      assertEquals(128, NotificationStackScrim.surfaceAlpha(.15f, qs, false));
+      assertEquals(0, NotificationStackScrim.surfaceAlpha(0f, qs, false));
+    }
   }
   @Test public void wholeWindowTintKeepsTheThemeAlphaAtRestAndRetracesOnClose() {
     int surface = 0xa04f5261;

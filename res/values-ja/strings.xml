@@ -216,4 +216,6 @@
     <string name="screenshot_restart_failed">撮影アプリを再起動できませんでした。root 権限を確認して、もう一度お試しください。</string>
     <string name="aosp_lockscreen_notifications">AOSP ロック画面通知</string>
     <string name="aosp_lockscreen_notifications_desc">ロック画面の通知に AOSP の背景と角丸を使用します。機密情報の保護設定は維持されます。変更後はシステム UI を再起動してください。</string>
+    <string name="aosp_credential_bouncer">AOSP ロック解除画面</string>
+    <string name="aosp_credential_bouncer_desc">システム内蔵の AOSP PIN・パスワード・パターン入力画面を使います。変更後はシステム UI を再起動してください。</string>
 </resources>

@@ -660,6 +660,13 @@ final class ShadeLayout {
     return owner != null && owner.frame.isAttachedToWindow() ? owner : null;
   }
 
+  // The pane geometry decides, not the ROM's split flag: a tablet keeps one centred
+  // column while still reporting the split shade.
+  boolean splitShade() {
+    ShadeDecor owner = decor.get();
+    return owner != null && owner.splitLayout();
+  }
+
   boolean hasCombinedGrid() { return selected.get() != null && decor.get() != null; }
 
   boolean gridVisible() {

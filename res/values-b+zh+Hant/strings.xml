@@ -216,4 +216,6 @@
     <string name="screenshot_restart_failed">無法重啟截圖應用程式，請確認 root 授權後重試。</string>
     <string name="aosp_lockscreen_notifications">AOSP 鎖定畫面通知</string>
     <string name="aosp_lockscreen_notifications_desc">在鎖定畫面使用 AOSP 通知背景和圓角，保留系統的敏感內容保護。變更後請重新啟動系統介面。</string>
+    <string name="aosp_credential_bouncer">AOSP 鎖定畫面密碼介面</string>
+    <string name="aosp_credential_bouncer_desc">使用系統內建的 AOSP PIN、密碼和圖案解鎖介面。變更後重新啟動系統介面生效。</string>
 </resources>

@@ -54,6 +54,7 @@ public final class ModuleEntry extends XposedModule {
     installPart("android-17-status-mobile", runtime.statusBar::installMobile);
     installPart("aosp-screenshot-menu", runtime.screenshotMenu::install);
     installPart("aosp-lockscreen-notifications", runtime.lockscreenNotifications::install);
+    installPart("aosp-credential-bouncer", runtime.credentialBouncer::install);
     installPart("combined-qs", () -> runtime.combinedQs.install());
     installPart("combined-tile-clicks", () -> CombinedTileClicks.install(runtime));
     installPart("recorder-panel-motion", () -> new RecorderPanelMotion().install(runtime));

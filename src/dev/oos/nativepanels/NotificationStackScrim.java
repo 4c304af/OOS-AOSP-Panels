@@ -25,7 +25,7 @@ final class NotificationStackScrim {
   private Class<?> panelType, windowType;
   private View layer, drawHost;
   private Field lastClip, screenCorner, minHeight;
-  private Method surfaceColor;
+  private Method surfaceColor, shadePanel;
   private Object controller;
   private View panel, nativeScrim, stack;
   private int stackId;
@@ -55,6 +55,13 @@ final class NotificationStackScrim {
           "classicShadeNotificationScrimBg", Context.class, boolean.class, boolean.class);
     } catch (ClassNotFoundException | NoSuchMethodException unavailable) {
       // Framework palette fallback for a SystemUI branch without ShadeColors.
+    }
+    try {
+      // The opaque colour the ROM hands the notification shade without wallpaper blur.
+      shadePanel = runtime.type("com.android.systemui.shade.ui.ShadeColors").getMethod(
+          "shadePanel", Context.class, boolean.class, boolean.class);
+    } catch (ClassNotFoundException | NoSuchMethodException unavailable) {
+      // Fall through to the notification row colour below.
     }
     runtime.module.hook(panelType.getDeclaredMethod("dispatchDraw", Canvas.class))
         .setId("native-panels:notification-panel-scrim")
@@ -247,9 +254,14 @@ final class NotificationStackScrim {
         }
         l = 0; r = host.getWidth(); b = root.getHeight() - hostPos[1]; destination = Math.round(ShadePullMotion.revealEdge(headerHeight, headerHeight, shade));
       }
+      // Fill the whole shade window with the panel colour. The controller's clip
+      // rectangle only describes the centred notification column on tablets.
+      l = 0;
+      r = host.getWidth();
+      b = Math.max(b, root.getHeight() - hostPos[1]);
+      destination = Math.min(destination, hostPos[1]);
       rawTop = destination;
       shadeFraction = shade;
-      // The controller used this same window edge to clip the tiles and notification rows.
       paintedTop = destination;
       int t = paintedTop - hostPos[1];
       if (t >= b || l >= r) { hide(); return; }
@@ -290,20 +302,53 @@ final class NotificationStackScrim {
     return screen + (open - screen) * progress;
   }
 
+  private int notificationColor;
+  private int notificationNight = -1;
+
   private int resolveColor(Context context) {
     boolean dark = (context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
         == Configuration.UI_MODE_NIGHT_YES;
+    int night = dark ? 1 : 0;
+    if (notificationColor != 0 && notificationNight == night) return notificationColor;
+    // The shade panel colour is the Material palette the ROM paints the notification
+    // centre with, wallpaper-derived: on this ROM a deep blue rather than a grey.
+    if (shadePanel != null) try {
+      int color = (Integer) shadePanel.invoke(null, context, false, dark);
+      if ((color >>> 24) != 0) return remember(color, night);
+    } catch (ReflectiveOperationException | RuntimeException unavailable) { shadePanel = null; }
+    // Fall back to the surface the ROM already gives its notification rows.
+    int themed = context.getResources().getIdentifier(
+        "notification_material_background_color_compass", "color", Protocol.TARGET);
+    if (themed == 0) themed = context.getResources().getIdentifier(
+        "notification_material_background_color", "color", Protocol.TARGET);
+    if (themed != 0) try { return remember(context.getColor(themed), night); }
+    catch (RuntimeException unavailable) { /* Use the palette below. */ }
     if (surfaceColor != null) {
       try { return (Integer)surfaceColor.invoke(null, context, true, false); }
       catch (ReflectiveOperationException unavailable) { surfaceColor = null; }
     }
-    return context.getColor(dark ? android.R.color.system_accent1_800 : android.R.color.system_accent1_100);
+    return context.getColor(dark ? android.R.color.system_accent2_800 : android.R.color.system_accent2_200);
   }
+
+  private int remember(int color, int night) {
+    notificationColor = color;
+    notificationNight = night;
+    return color;
+  }
+
+  // Share of the shade surface colour kept at full expansion. Lower is more transparent.
+  static final float SURFACE_OPACITY = 1f;
 
   static int surfaceAlpha(float shade, float qs, boolean split) {
-    return Math.round(128f * (split ? ShadePullMotion.splitContentAlpha(shade) : fraction(shade, qs)));
+    // The surface covers the whole shade window, so it stays at full strength while the
+    // tiles are open too. Only the pull itself fades it in.
+    float open = split ? ShadePullMotion.splitContentAlpha(shade)
+        : Math.max(0f, Math.min(1f, shade / .3f));
+    return Math.round(255f * SURFACE_OPACITY * open);
   }
 
+  // Only a narrow, window-centred list proves the tablet single-column shade. A phone
+  // list either fills the width or keeps the clip rectangle of the whole shade.
   static float fraction(float shade, float qs) {
     if (!Float.isFinite(shade) || !Float.isFinite(qs)) return 0f;
     return Math.max(0f, Math.min(1f, shade / .3f)) * (1f - Math.max(0f, Math.min(1f, qs)));
