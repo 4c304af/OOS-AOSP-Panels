@@ -218,4 +218,6 @@
     <string name="aosp_lockscreen_notifications_desc">在锁屏上使用 AOSP 通知背景和圆角，保留系统的敏感内容保护。更改后请重启系统界面。</string>
     <string name="aosp_credential_bouncer">AOSP 锁屏密码界面</string>
     <string name="aosp_credential_bouncer_desc">使用系统内置的 AOSP PIN、密码和图案解锁界面。更改后重启系统界面生效。</string>
+    <string name="aosp_pin_auto_confirm">PIN 自动确认</string>
+    <string name="aosp_pin_auto_confirm_desc">在 AOSP PIN 界面输入完整 PIN 后由系统自动验证，无需点击确认。系统未提供 PIN 长度时仍需手动确认。关闭后沿用系统设置。修改后重启系统界面生效。</string>
 </resources>

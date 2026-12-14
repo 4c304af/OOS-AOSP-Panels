@@ -30,6 +30,7 @@ final class AospCredentialBouncer {
       {"kgd_security_pin_lockview_layout", "kgd_security_pin_view_layout"},
       {"kgd_security_pin_six_lockview_layout", "kgd_security_pin_six_view_layout"}};
   private final PanelRuntime runtime;
+  private final AospPinLayout pinLayout = new AospPinLayout();
   private final Set<Object> selectedModes = new HashSet<>();
   private final Map<Resources, Configuration> profiles = new WeakHashMap<>();
   private final Set<Object> themedInflaters = java.util.Collections.synchronizedSet(
@@ -123,12 +124,14 @@ final class AospCredentialBouncer {
           // final native layout update. Restore it after the factory initializes
           // the PIN view's MotionLayout fields, keeping square keys and native bounds.
           if (result != null && input != null && input.getClass() == nativeViewTypes[2]
-              && fixedPinIndex(securityMode) >= 0 && ownsNativeView(securityMode, input.getClass().getName())) {
+              && ownsNativeView(securityMode, input.getClass().getName())) {
             Resources resources = ((android.view.View) input).getResources();
             int split = resources.getIdentifier("update_bouncer_constraints", "bool", Protocol.TARGET);
             boolean landscape = resources.getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
             try {
-              updateConstraints.invoke(input, landscape && split != 0 && resources.getBoolean(split));
+              if (fixedPinIndex(securityMode) >= 0)
+                updateConstraints.invoke(input, landscape && split != 0 && resources.getBoolean(split));
+              pinLayout.attach((android.view.View) input);
               layoutUpdates++;
             } catch (ReflectiveOperationException | RuntimeException unavailable) { problem = "native constraints unavailable"; }
           }
@@ -371,6 +374,6 @@ final class AospCredentialBouncer {
     return "AOSP credential UI: ready=" + ready + " enabled=" + enabled + " selections=" + selections
         + " controllers=" + controllers + " fixedInflations=" + fixedInflations
         + " layouts=" + layoutUpdates + " density=" + windowDensity
-        + " mode=" + lastMode + " error=" + (problem.isEmpty() ? "none" : problem);
+        + " mode=" + lastMode + " error=" + (problem.isEmpty() ? "none" : problem) + "\n" + pinLayout.report();
   }
 }

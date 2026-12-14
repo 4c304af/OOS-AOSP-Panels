@@ -24,6 +24,7 @@ final class PanelRuntime {
   final ScreenshotMenu screenshotMenu = new ScreenshotMenu(this);
   final LockscreenNotificationCards lockscreenNotifications = new LockscreenNotificationCards(this);
   final AospCredentialBouncer credentialBouncer = new AospCredentialBouncer(this);
+  final AospPinAutoConfirm pinAutoConfirm = new AospPinAutoConfirm(this, credentialBouncer);
   final CombinedSettingsLaunch settingsLaunch = new CombinedSettingsLaunch(this);
   final DiagnosticSnapshot snapshots = new DiagnosticSnapshot(this);
   final WifiBridge wifi;
@@ -511,6 +512,7 @@ final class PanelRuntime {
         + screenshotMenu.report() + "\n"
         + lockscreenNotifications.report() + "\n"
         + credentialBouncer.report() + "\n"
+        + pinAutoConfirm.report() + "\n"
         + (combinedQs.error == null ? "" : combinedQs.error + "\n")
         + res.getString(R.string.last_result, last.format(res)) + "\n\n" + log;
   }

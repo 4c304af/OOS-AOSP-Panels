@@ -278,6 +278,10 @@ public final class MainActivity extends AppCompatActivity {
         getString(R.string.aosp_credential_bouncer_desc), R.drawable.ic_privacy,
         com.google.android.material.R.attr.colorTertiaryContainer,
         com.google.android.material.R.attr.colorOnTertiaryContainer);
+    feature(page, CombinedQsSettings.AOSP_PIN_AUTO_CONFIRM, getString(R.string.aosp_pin_auto_confirm),
+        getString(R.string.aosp_pin_auto_confirm_desc), R.drawable.ic_privacy,
+        com.google.android.material.R.attr.colorTertiaryContainer,
+        com.google.android.material.R.attr.colorOnTertiaryContainer);
     feature(page, CombinedQsSettings.PERMISSION_DIALOG, getString(R.string.permission_dialogs), getString(R.string.permission_dialogs_desc),
         R.drawable.ic_privacy, com.google.android.material.R.attr.colorTertiaryContainer,
         com.google.android.material.R.attr.colorOnTertiaryContainer);
@@ -411,7 +415,8 @@ public final class MainActivity extends AppCompatActivity {
     boolean screenshotMenu = CombinedQsSettings.AOSP_SCREENSHOT_MENU.equals(key);
     boolean enableOnly = launcherIcons || englishDate || CombinedQsSettings.AOSP_SCREENSHOT_MENU.equals(key)
         || CombinedQsSettings.AOSP_LOCKSCREEN_NOTIFICATIONS.equals(key)
-        || CombinedQsSettings.AOSP_CREDENTIAL_BOUNCER.equals(key);
+        || CombinedQsSettings.AOSP_CREDENTIAL_BOUNCER.equals(key)
+        || CombinedQsSettings.AOSP_PIN_AUTO_CONFIRM.equals(key);
     boolean persistent = combined || CombinedQsSettings.standalone(key);
     if (permissionDialog) {
       permissionScopeStatus = label("", 14, false);

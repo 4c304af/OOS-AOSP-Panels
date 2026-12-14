@@ -14,6 +14,7 @@ final class CombinedQsSettings {
   static final String AOSP_SCREENSHOT_MENU = "aosp_screenshot_menu";
   static final String AOSP_LOCKSCREEN_NOTIFICATIONS = "aosp_lockscreen_notifications";
   static final String AOSP_CREDENTIAL_BOUNCER = "aosp_credential_bouncer";
+  static final String AOSP_PIN_AUTO_CONFIRM = "aosp_pin_auto_confirm";
   static final String PERMISSION_DIALOG = "native_permission_dialog";
   static final String BLUETOOTH_DETAILS = "native_bluetooth_details";
   static final String ABOUT_PHONE = "about_phone_m3e";
@@ -21,7 +22,7 @@ final class CombinedQsSettings {
   static boolean standalone(String key) {
     return HOME_BATTERY.equals(key) || ANDROID_17_STATUS_BAR.equals(key) || HEADER_DATE_ENGLISH.equals(key)
         || AOSP_SCREENSHOT_MENU.equals(key) || AOSP_LOCKSCREEN_NOTIFICATIONS.equals(key)
-        || AOSP_CREDENTIAL_BOUNCER.equals(key)
+        || AOSP_CREDENTIAL_BOUNCER.equals(key) || AOSP_PIN_AUTO_CONFIRM.equals(key)
         || PERMISSION_DIALOG.equals(key)
         || BLUETOOTH_DETAILS.equals(key) || ABOUT_PHONE.equals(key) || LAUNCHER_ICONS.equals(key);
   }

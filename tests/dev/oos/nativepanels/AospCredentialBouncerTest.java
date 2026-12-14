@@ -381,6 +381,40 @@ public class AospCredentialBouncerTest {
     }
   }
 
+  @Test public void autoConfirmationIsDefaultOffAndOnlyAppliesToOwnedNativePinWithKnownLength() {
+    provider.enabled = true;
+    AospCredentialBouncer owner = new AospCredentialBouncer(null);
+    assertTrue(owner.selectNative(context, Mode.PIN));
+    AospPinAutoConfirm disabled = new AospPinAutoConfirm(null, owner);
+    assertFalse(disabled.shouldEnable(context, Mode.PIN, NATIVE_PIN_VIEW, 6));
+    provider.autoConfirm = true;
+    AospPinAutoConfirm enabled = new AospPinAutoConfirm(null, owner);
+    assertFalse(enabled.shouldEnable(context, Mode.PIN, NATIVE_PIN_VIEW, -1));
+    assertFalse(enabled.shouldEnable(context, Mode.PIN, NATIVE_PIN_VIEW, 0));
+    assertFalse(enabled.shouldEnable(context, Mode.SimPin, NATIVE_PIN_VIEW, 6));
+    assertFalse(enabled.shouldEnable(context, Mode.PIN, "com.oplus.keyguard.OplusKeyguardFixedPinView", 6));
+    assertFalse(new AospPinAutoConfirm(null, new AospCredentialBouncer(null))
+        .shouldEnable(context, Mode.PIN, NATIVE_PIN_VIEW, 6));
+    assertTrue(enabled.shouldEnable(context, Mode.PIN, NATIVE_PIN_VIEW, 6));
+    assertFalse(disabled.shouldEnable(context, Mode.PIN, NATIVE_PIN_VIEW, 6));
+  }
+
+  @Test public void unavailableAutoConfirmationSettingRetriesWithoutChangingSystemPreference() {
+    provider.enabled = true;
+    AospCredentialBouncer owner = new AospCredentialBouncer(null);
+    assertTrue(owner.selectNative(context, Mode.PIN));
+    AospPinAutoConfirm option = new AospPinAutoConfirm(null, owner);
+    provider.empty = true;
+    assertFalse(option.shouldEnable(context, Mode.PIN, NATIVE_PIN_VIEW, 6));
+    provider.empty = false; provider.denied = true;
+    assertFalse(option.shouldEnable(context, Mode.PIN, NATIVE_PIN_VIEW, 6));
+    provider.denied = false; provider.autoConfirm = true;
+    assertTrue(option.shouldEnable(context, Mode.PIN, NATIVE_PIN_VIEW, 6));
+    provider.autoConfirm = false; provider.denied = true;
+    assertTrue(option.shouldEnable(context, Mode.PIN, NATIVE_PIN_VIEW, 6));
+    assertFalse(new AospPinAutoConfirm(null, owner).shouldEnable(context, Mode.PIN, NATIVE_PIN_VIEW, 6));
+  }
+
   static final class NativeResources extends Resources {
     final Configuration configuration;
     boolean missing, changedRoot;
@@ -433,15 +467,17 @@ public class AospCredentialBouncerTest {
   }
 
   public static final class Settings extends ContentProvider {
-    boolean enabled, empty, denied;
+    boolean enabled, autoConfirm, empty, denied;
     int calls;
     @Override public boolean onCreate() { return true; }
     @Override public Bundle call(String method, String arg, Bundle extras) {
-      assertEquals(CombinedQsSettings.AOSP_CREDENTIAL_BOUNCER, method);
+      assertTrue(CombinedQsSettings.AOSP_CREDENTIAL_BOUNCER.equals(method)
+          || CombinedQsSettings.AOSP_PIN_AUTO_CONFIRM.equals(method));
       assertNull(arg); assertNull(extras); calls++;
       if (denied) throw new SecurityException("unavailable");
       if (empty) return null;
-      Bundle result = new Bundle(); result.putBoolean(method, enabled); return result;
+      Bundle result = new Bundle(); result.putBoolean(method,
+          CombinedQsSettings.AOSP_PIN_AUTO_CONFIRM.equals(method) ? autoConfirm : enabled); return result;
     }
     @Override public String getType(Uri uri) { return null; }
     @Override public Cursor query(Uri uri, String[] p, String s, String[] a, String o) { throw new AssertionError(); }

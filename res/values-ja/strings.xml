@@ -218,4 +218,6 @@
     <string name="aosp_lockscreen_notifications_desc">ロック画面の通知に AOSP の背景と角丸を使用します。機密情報の保護設定は維持されます。変更後はシステム UI を再起動してください。</string>
     <string name="aosp_credential_bouncer">AOSP ロック解除画面</string>
     <string name="aosp_credential_bouncer_desc">システム内蔵の AOSP PIN・パスワード・パターン入力画面を使います。変更後はシステム UI を再起動してください。</string>
+    <string name="aosp_pin_auto_confirm">PIN 自動確認</string>
+    <string name="aosp_pin_auto_confirm_desc">AOSP PIN 画面で PIN をすべて入力すると、確認ボタンを押さずにシステムが自動検証します。システムが PIN の長さを提供しない場合は手動確認が必要です。オフの場合はシステムの設定に従います。変更後はシステム UI を再起動してください。</string>
 </resources>
