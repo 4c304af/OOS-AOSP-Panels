@@ -20,7 +20,7 @@ public class AospPinLayoutTest {
       f.pin.setTranslationY(7);
       f.placement.refresh();
       assertEquals(-64, f.keyboard.getTranslationY(), 0);
-      assertEquals(40, f.keyboard.getTranslationY() + f.messages.getTranslationY(), 0);
+      assertEquals(60, f.keyboard.getTranslationY() + f.messages.getTranslationY(), 0);
       assertEquals(7, f.pin.getTranslationY(), 0);
       assertEquals(250, f.key.getWidth()); assertEquals(250, f.key.getHeight());
       assertEquals(1, f.keyboard.getScaleX(), 0); assertEquals(1, f.keyboard.getScaleY(), 0);
@@ -36,7 +36,7 @@ public class AospPinLayoutTest {
     try (Fixture f = new Fixture()) {
       for (int i = 0; i < 10; i++) f.placement.refresh();
       assertEquals(-64, f.keyboard.getTranslationY(), 0);
-      assertEquals(104, f.messages.getTranslationY(), 0);
+      assertEquals(124, f.messages.getTranslationY(), 0);
       f.pin.setVisibility(View.GONE); f.placement.refresh();
       assertEquals(0, f.keyboard.getTranslationY(), 0); assertEquals(0, f.messages.getTranslationY(), 0);
       f.pin.setVisibility(View.VISIBLE); f.placement.refresh();
@@ -48,7 +48,7 @@ public class AospPinLayoutTest {
 
   @Test public void shortWindowsKeepEntryRowClearOfTheLoweredHeading() {
     try (Fixture f = new Fixture()) {
-      f.row.layout(0, 180, 500, 220);
+      f.row.layout(0, 200, 500, 240);
       f.placement.refresh();
       assertEquals(-16, f.keyboard.getTranslationY(), 0);
       float headingBottom = f.messages.getBottom() + f.keyboard.getTranslationY() + f.messages.getTranslationY();

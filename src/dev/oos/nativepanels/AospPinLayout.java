@@ -64,7 +64,7 @@ final class AospPinLayout {
       View root = pin.get(), row = topRow.get(), message = messages.view.get();
       if (root == null || !root.isShown()) { restore(); return; }
       float density = root.getResources().getDisplayMetrics().density;
-      float down = 40 * density, up = 64 * density;
+      float down = 60 * density, up = 64 * density;
       // Keep the entry row clear of the heading on short or landscape windows.
       if (row != null && message != null && row.getTop() > 0)
         up = Math.min(up, Math.max(0, row.getTop() - message.getBottom() - down - 24 * density));
