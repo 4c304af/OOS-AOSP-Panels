@@ -12,8 +12,12 @@ import android.content.res.XmlResourceParser;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Bundle;
+import android.util.TypedValue;
 import android.util.Xml;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
 import java.io.StringReader;
+import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -125,6 +129,51 @@ public class AospCredentialBouncerTest {
     assertEquals(0, resources.opened);
     provider.denied = false; provider.enabled = true;
     assertTrue(bouncer.selectNative(context, Mode.PIN));
+  }
+
+  @Test public void nativeInflaterUsesTheLiveWindowDensityAndPreservesItsConfiguration() throws Exception {
+    Context app = RuntimeEnvironment.getApplication();
+    Configuration physical = new Configuration(app.getResources().getConfiguration());
+    physical.densityDpi = 560;
+    physical.fontScale = 1f;
+    physical.screenWidthDp = 411;
+    Context oem = app.createConfigurationContext(physical);
+    NativeInflationContext source = new NativeInflationContext(oem);
+    Configuration live = new Configuration(physical);
+    live.densityDpi = 476;
+    live.fontScale = 1.2f;
+    live.screenWidthDp = 484;
+    live.screenHeightDp = 1088;
+    live.smallestScreenWidthDp = 484;
+    live.orientation = Configuration.ORIENTATION_PORTRAIT;
+    live.uiMode = Configuration.UI_MODE_TYPE_NORMAL | Configuration.UI_MODE_NIGHT_YES;
+    FrameLayout parent = new FrameLayout(app.createConfigurationContext(live));
+    Configuration originalSource = new Configuration(source.getResources().getConfiguration());
+    Configuration originalWindow = new Configuration(parent.getResources().getConfiguration());
+    assertEquals(560, source.getResources().getDisplayMetrics().densityDpi);
+    assertEquals(476, parent.getResources().getDisplayMetrics().densityDpi);
+
+    Method nativeContext = AospCredentialBouncer.class.getDeclaredMethod("nativeContext", Context.class, ViewGroup.class);
+    nativeContext.setAccessible(true);
+    Context result = (Context) nativeContext.invoke(new AospCredentialBouncer(null), source, parent);
+
+    assertEquals(1, source.configurationCalls);
+    assertNotSame(parent.getResources().getConfiguration(), source.receivedConfiguration);
+    assertEquals(originalWindow, source.receivedConfiguration);
+    assertEquals(originalWindow, result.getResources().getConfiguration());
+    assertEquals(476, result.getResources().getDisplayMetrics().densityDpi);
+    assertEquals(1.2f, result.getResources().getConfiguration().fontScale, 0f);
+    assertEquals(484, result.getResources().getConfiguration().screenWidthDp);
+    assertEquals(originalSource, source.getResources().getConfiguration());
+    assertEquals(560, source.getResources().getDisplayMetrics().densityDpi);
+    assertEquals(originalWindow, parent.getResources().getConfiguration());
+    assertEquals(1f, parent.getScaleX(), 0f);
+    assertEquals(1f, parent.getScaleY(), 0f);
+    assertEquals(3, source.configuredResources.opened);
+    assertEquals(source.configuredResources.opened, source.configuredResources.closed);
+    TypedValue token = new TypedValue();
+    assertTrue(result.getTheme().resolveAttribute(android.R.attr.colorAccent, token, true));
+    assertNotEquals(TypedValue.TYPE_ATTRIBUTE, token.type);
   }
 
   @Test public void fixedPinModesRequireBothExactNamesAndOrdinals() {
@@ -310,6 +359,28 @@ public class AospCredentialBouncerTest {
     assertTrue(bouncer.report(), bouncer.report().contains("selections=0"));
   }
 
+  private static final class NativeInflationContext extends ContextWrapper {
+    final NativeResources sourceResources;
+    NativeResources configuredResources;
+    Configuration receivedConfiguration;
+    int configurationCalls;
+    NativeInflationContext(Context base) {
+      super(base);
+      sourceResources = new NativeResources(base.getResources());
+    }
+    @Override public Resources getResources() { return sourceResources; }
+    @Override public Context createConfigurationContext(Configuration configuration) {
+      configurationCalls++;
+      receivedConfiguration = configuration;
+      Context configured = getBaseContext().createConfigurationContext(configuration);
+      NativeResources nativeResources = new NativeResources(configured.getResources());
+      configuredResources = nativeResources;
+      return new ContextWrapper(configured) {
+        @Override public Resources getResources() { return nativeResources; }
+      };
+    }
+  }
+
   static final class NativeResources extends Resources {
     final Configuration configuration;
     boolean missing, changedRoot;
@@ -320,7 +391,10 @@ public class AospCredentialBouncerTest {
     }
     @Override public Configuration getConfiguration() { return configuration == null ? super.getConfiguration() : configuration; }
     @Override public int getIdentifier(String name, String type, String pkg) {
-      if (!"layout".equals(type) || !Protocol.TARGET.equals(pkg) || missing) return 0;
+      if (!Protocol.TARGET.equals(pkg) || missing) return 0;
+      if ("style".equals(type) && "Theme.SystemUI".equals(name)) return android.R.style.Theme_Material;
+      if ("attr".equals(type) && "couiColorSecondary".equals(name)) return android.R.attr.colorAccent;
+      if (!"layout".equals(type)) return 0;
       int id = switch (name) {
         case "keyguard_pattern_motion_layout" -> 1;
         case "keyguard_password_motion_layout" -> 2;

@@ -38,7 +38,7 @@ final class AospCredentialBouncer {
   private final ThreadLocal<FixedPinInflation> fixedPinInflation = new ThreadLocal<>();
   private volatile Boolean enabled;
   private boolean ready;
-  private int selections, controllers, fixedInflations;
+  private int selections, controllers, fixedInflations, layoutUpdates, windowDensity;
   private String lastMode = "none", problem = "";
 
   AospCredentialBouncer(PanelRuntime runtime) { this.runtime = runtime; }
@@ -99,6 +99,7 @@ final class AospCredentialBouncer {
         "inflate", int.class, ViewGroup.class,
         runtime.type("androidx.asynclayoutinflater.view.AsyncLayoutInflater$OnInflateFinishedListener"));
     Method coreCreate = factory.getDeclaredMethod("create", view, mode, callback, baseExtension);
+    Method updateConstraints = view.getDeclaredMethod("updateConstraints", boolean.class);
     if (create.getReturnType() != controller || coreCreate.getReturnType() != controller
         || coreSelect.getReturnType() != void.class) throw new NoSuchMethodException("Credential factory changed");
     // Install the factory guard first. Until a verified native selection, it is inert.
@@ -115,6 +116,24 @@ final class AospCredentialBouncer {
           }
           return chain.proceed();
         });
+    runtime.module.hook(coreCreate).setId("native-panels:credential-native-constraints")
+        .setExceptionMode(XposedInterface.ExceptionMode.PROTECTIVE).intercept(chain -> {
+          Object result = chain.proceed(), input = chain.getArg(0), securityMode = chain.getArg(1);
+          // Fixed PINs retain the OEM callback, which omits the core callback's
+          // final native layout update. Restore it after the factory initializes
+          // the PIN view's MotionLayout fields, keeping square keys and native bounds.
+          if (result != null && input != null && input.getClass() == nativeViewTypes[2]
+              && fixedPinIndex(securityMode) >= 0 && ownsNativeView(securityMode, input.getClass().getName())) {
+            Resources resources = ((android.view.View) input).getResources();
+            int split = resources.getIdentifier("update_bouncer_constraints", "bool", Protocol.TARGET);
+            boolean landscape = resources.getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
+            try {
+              updateConstraints.invoke(input, landscape && split != 0 && resources.getBoolean(split));
+              layoutUpdates++;
+            } catch (ReflectiveOperationException | RuntimeException unavailable) { problem = "native constraints unavailable"; }
+          }
+          return result;
+        });
     // Oplus fixed-length PIN modes have no layout in the core flipper's switch.
     // Keep their original mode, pending callbacks and cache, changing only the
     // verified layout request while that exact extension call is on this thread.
@@ -124,7 +143,7 @@ final class AospCredentialBouncer {
           if (original == replacement) return chain.proceed();
           try {
             LayoutInflater source = (LayoutInflater) chain.getThisObject();
-            LayoutInflater themed = source.cloneInContext(nativeContext(source.getContext()));
+            LayoutInflater themed = source.cloneInContext(nativeContext(source.getContext(), (ViewGroup) chain.getArg(1)));
             return chain.proceedWith(themed, new Object[]{replacement, chain.getArg(1), chain.getArg(2)});
           }
           catch (Throwable failure) {
@@ -138,7 +157,7 @@ final class AospCredentialBouncer {
           if (original == replacement) return chain.proceed();
           try {
             LayoutInflater source = (LayoutInflater) asyncInflater.get(chain.getThisObject());
-            Object themed = asyncConstructor.newInstance(nativeContext(source.getContext()));
+            Object themed = asyncConstructor.newInstance(nativeContext(source.getContext(), (ViewGroup) chain.getArg(1)));
             return chain.proceedWith(themed, new Object[]{replacement, chain.getArg(1), chain.getArg(2)});
           } catch (Throwable failure) {
             recordInflationFailure(failure);
@@ -169,7 +188,7 @@ final class AospCredentialBouncer {
               if (current == null) current = makeAsync.invoke(chain.getThisObject());
               if (!themedInflaters.contains(current)) {
                 LayoutInflater source = (LayoutInflater) asyncInflater.get(current);
-                Object themed = asyncConstructor.newInstance(nativeContext(source.getContext()));
+                Object themed = asyncConstructor.newInstance(nativeContext(source.getContext(), (ViewGroup) getView.invoke(bound)));
                 themedInflaters.add(themed);
                 coreInflater.set(bound, themed);
               }
@@ -288,19 +307,27 @@ final class AospCredentialBouncer {
         + detail.substring(0, Math.min(180, detail.length()));
   }
 
-  private synchronized Context nativeContext(Context source) {
-    Resources resources = source.getResources();
+  private synchronized Context nativeContext(Context source, ViewGroup parent) {
+    // The OEM wrapper forces the physical initial density. AOSP dimensions must
+    // follow the live window's display/font settings instead, without scaling views.
+    Context configured = source.createConfigurationContext(windowConfiguration(parent.getResources()));
+    Resources resources = configured.getResources();
+    windowDensity = resources.getConfiguration().densityDpi;
     int theme = resources.getIdentifier("Theme.SystemUI", "style", Protocol.TARGET);
     if (theme == 0 || !nativeLayouts(resources)) throw new Resources.NotFoundException("Native credential theme unavailable");
-    Context themed = new ContextThemeWrapper(source, theme);
-    // The OEM configuration wrapper retains density but loses the application's
-    // base theme. Native numpad styles still reference this retained COUI token.
+    Context themed = new ContextThemeWrapper(configured, theme);
+    // The configuration wrapper loses the application's base theme. Native
+    // numpad styles still reference this retained COUI token.
     int secondary = resources.getIdentifier("couiColorSecondary", "attr", Protocol.TARGET);
     android.util.TypedValue value = new android.util.TypedValue();
     if (secondary == 0 || !themed.getTheme().resolveAttribute(secondary, value, true)
         || value.type == android.util.TypedValue.TYPE_ATTRIBUTE)
       throw new Resources.NotFoundException("Native credential theme profile changed");
     return themed;
+  }
+
+  static Configuration windowConfiguration(Resources window) {
+    return new Configuration(window.getConfiguration());
   }
 
   private boolean readEnabled(Context context) {
@@ -343,6 +370,7 @@ final class AospCredentialBouncer {
   synchronized String report() {
     return "AOSP credential UI: ready=" + ready + " enabled=" + enabled + " selections=" + selections
         + " controllers=" + controllers + " fixedInflations=" + fixedInflations
+        + " layouts=" + layoutUpdates + " density=" + windowDensity
         + " mode=" + lastMode + " error=" + (problem.isEmpty() ? "none" : problem);
   }
 }
