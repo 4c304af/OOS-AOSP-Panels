@@ -17,7 +17,6 @@ import android.os.*;
 import android.text.Layout;
 import android.text.SpannableString;
 import android.text.Spanned;
-import android.text.TextPaint;
 import android.text.style.AbsoluteSizeSpan;
 import android.text.style.ForegroundColorSpan;
 import android.text.style.TypefaceSpan;
@@ -260,35 +259,17 @@ public final class MainActivity extends AppCompatActivity {
     LinearLayout page = page();
     LinearLayout top = row();
     boolean ci = "ci".equals(BuildConfig.BUILD_TYPE);
-    MaterialTextView title = new MaterialTextView(this) {
-      private final TextPaint probe = new TextPaint();
-
-      @Override protected void onMeasure(int widthSpec, int heightSpec) {
-        // Account for toolbar actions and insets. Allow wrapping at large font scales.
-        if (MeasureSpec.getMode(widthSpec) != MeasureSpec.UNSPECIFIED) {
-          int width = MeasureSpec.getSize(widthSpec) - getCompoundPaddingLeft() - getCompoundPaddingRight();
-          probe.set(getPaint());
-          int size = 26;
-          // A patch version plus the CI badge can need the version's 14sp size at 320dp.
-          while (size > (ci ? 14 : 16)) {
-            probe.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, size,
-                getResources().getDisplayMetrics()));
-            if (Layout.getDesiredWidth(getText(), probe) <= width) break;
-            size--;
-          }
-          setTextSize(size);
-        }
-        super.onMeasure(widthSpec, heightSpec);
-      }
-    };
-    // Keep the version on the title baseline and measure both before sizing the title.
+    MaterialTextView title = new MaterialTextView(this);
+    title.setTextSize(26);
+    title.setLineSpacing(0, 1f);
+    // Let the version wrap as a unit with its badge when the toolbar is narrow.
     String version = GitHubUpdates.INSTALLED_LABEL;
     String prefix = getTitle() + "\u2002";
     SpannableString heading = new SpannableString(prefix + version + (ci ? "\u00a0CI" : ""));
     int start = prefix.length(), end = start + version.length();
     int versionSize = Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 14,
         getResources().getDisplayMetrics()));
-    heading.setSpan(new AbsoluteSizeSpan(versionSize), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+    heading.setSpan(new AbsoluteSizeSpan(versionSize), start, ci ? end + 1 : end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
     heading.setSpan(new TypefaceSpan("sans-serif"), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
     heading.setSpan(new ForegroundColorSpan(color(com.google.android.material.R.attr.colorOnSurfaceVariant)),
         start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);

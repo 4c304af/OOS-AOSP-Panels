@@ -657,11 +657,8 @@ public class ScreenTest {
       decor.layout(0, 0, width, 1782);
       assertTrue(heading.getHeight() >= heading.getLayout().getHeight());
       assertEquals(new MaterialTextView(activity).getLetterSpacing(), heading.getLetterSpacing(), 0f);
-      assertEquals(1, heading.getLineCount());
-      assertTrue(heading.getLayout().getPrimaryHorizontal(shortName.length() + 1)
-          > heading.getLayout().getPrimaryHorizontal(shortName.length()));
-      assertTrue(heading.getLayout().getLineRight(0) <= heading.getWidth());
-      assertEquals(0, heading.getLayout().getEllipsisCount(0));
+      assertTitleLayout(heading, shortName, 2);
+      captureLayout(decor, (ci ? "ci-" : "locale-") + tag + "-compact.png");
       View help = decor.findViewWithTag("help");
       assertEquals(activity.getString(R.string.help_title), help.getContentDescription());
       ViewGroup toolbar = (ViewGroup) heading.getParent();
@@ -682,7 +679,18 @@ public class ScreenTest {
             : LineBreakConfig.LINE_BREAK_WORD_STYLE_NONE, label.getLineBreakWordStyle());
       }
       int narrowLines = sync.getLineCount() + capsule.getLineCount() + summary.getLineCount();
+      // Check the widths where the version alone would fit but the badge would not.
+      int narrowWidth = heading.getWidth();
+      for (int extra = 1; extra < 92; extra++) {
+        int available = narrowWidth + Math.round(extra * activity.getResources().getDisplayMetrics().density);
+        heading.measure(View.MeasureSpec.makeMeasureSpec(available, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        Layout layout = heading.getLayout();
+        assertEquals("version and badge at " + available, layout.getLineForOffset(shortName.length() + 1),
+            layout.getLineForOffset(heading.length() - 1));
+      }
       capture(decor, (ci ? "ci-" : "locale-") + tag + ".png");
+      assertTitleLayout(heading, shortName, 1);
       assertLabelsFit((View) heading.getParent().getParent());
       assertTrue(sync.getLineCount() + capsule.getLineCount() + summary.getLineCount() < narrowLines);
       help.performClick();
@@ -826,6 +834,22 @@ public class ScreenTest {
   private MaterialCardView itemFor(View v) {
     while (!(v instanceof MaterialCardView)) v = (View) v.getParent();
     return (MaterialCardView) v;
+  }
+
+  private void assertTitleLayout(TextView title, String name, int lines) {
+    var metrics = title.getResources().getDisplayMetrics();
+    assertEquals(android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP,
+        26, metrics), title.getTextSize(), .01f);
+    Layout layout = title.getLayout();
+    assertEquals(lines, layout.getLineCount());
+    assertEquals(0, layout.getLineForOffset(name.length() - 1));
+    assertEquals(lines - 1, layout.getLineForOffset(name.length() + 1));
+    if (lines == 2) assertEquals(name.length() + 1, layout.getLineStart(1));
+    else assertTrue(layout.getPrimaryHorizontal(name.length() + 1) > layout.getPrimaryHorizontal(name.length()));
+    for (int i = 0; i < lines; i++) {
+      assertTrue(layout.getLineRight(i) <= title.getWidth());
+      assertEquals(0, layout.getEllipsisCount(i));
+    }
   }
 
   private void assertLabelsFit(View view) {
