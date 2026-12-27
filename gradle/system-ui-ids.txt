@@ -68,7 +68,6 @@ dev.oos.nativepanels:string/native_recording_unavailable = 0x7f0f011d
 dev.oos.nativepanels:string/privacy = 0x7f0f0145
 dev.oos.nativepanels:string/privacy_empty = 0x7f0f0147
 dev.oos.nativepanels:string/privacy_opened = 0x7f0f0148
-dev.oos.nativepanels:string/qs_battery_estimate = 0x7f0f0188
 dev.oos.nativepanels:string/qs_clock_seconds = 0x7f0f0183
 dev.oos.nativepanels:string/screenshot_trash = 0x7f0f0167
 dev.oos.nativepanels:string/screenshot_trash_failed = 0x7f0f0168

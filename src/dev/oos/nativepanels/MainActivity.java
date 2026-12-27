@@ -340,8 +340,7 @@ public final class MainActivity extends AppCompatActivity {
     page.addView(stateCard);
     LinearLayout quick = section(page, R.string.section_quick);
     feature(quick, "combined_qs", R.string.combined_qs, R.string.combined_desc, R.drawable.ic_combined_qs,
-        new Option(Protocol.QS_CLOCK_SECONDS, R.string.qs_clock_seconds, R.drawable.ic_clock),
-        new Option(Protocol.QS_BATTERY_ESTIMATE, R.string.qs_battery_estimate, R.drawable.ic_battery));
+        new Option(Protocol.QS_CLOCK_SECONDS, R.string.qs_clock_seconds, R.drawable.ic_clock));
     featureNames.put(Protocol.FOOTER, R.string.notification_footer);
     feature(quick, CombinedQsSettings.HOME_BATTERY, R.string.home_battery, 0, R.drawable.ic_battery);
 

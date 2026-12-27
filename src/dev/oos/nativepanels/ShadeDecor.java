@@ -508,7 +508,6 @@ final class ShadeDecor implements View.OnAttachStateChangeListener, ViewTreeObse
   private int styledNightMode = -1;
 
   void refreshHeaderSettings() {
-    estimate.enabled(runtime != null && runtime.enabled(Protocol.QS_BATTERY_ESTIMATE));
     Locale current = context.getResources().getConfiguration().getLocales().get(0);
     boolean seconds = runtime != null && runtime.enabled(Protocol.QS_CLOCK_SECONDS);
     // TextClock owns the visibility-aware ticker and the user's 12/24-hour selection.

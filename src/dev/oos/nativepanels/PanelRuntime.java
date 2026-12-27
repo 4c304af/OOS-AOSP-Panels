@@ -274,7 +274,7 @@ final class PanelRuntime {
       case Protocol.CLIPBOARD_TOAST -> clipboardToasts.ready;
       case Protocol.LOCK_OVERFLOW -> overflow.ready;
       case Protocol.LOCK_CAPSULE_COLORS -> capsuleColors.ready;
-      case Protocol.QS_CLOCK_SECONDS, Protocol.QS_BATTERY_ESTIMATE -> combinedQs.status == R.string.combined_selected;
+      case Protocol.QS_CLOCK_SECONDS -> combinedQs.status == R.string.combined_selected;
       case "ime" -> imeMenu != null;
       case "internet" -> graph != null && (wifiHook || detailsHook);
       case "bluetooth" -> graph != null && detailsHook;
@@ -485,7 +485,6 @@ final class PanelRuntime {
       case Protocol.LOCK_OVERFLOW -> R.string.lock_overflow;
       case Protocol.LOCK_CAPSULE_COLORS -> R.string.lock_capsule_colors;
       case Protocol.QS_CLOCK_SECONDS -> R.string.qs_clock_seconds;
-      case Protocol.QS_BATTERY_ESTIMATE -> R.string.qs_battery_estimate;
       case "flashlight" -> R.string.flashlight;
       case "ime" -> R.string.ime;
       default -> R.string.unknown_panel;

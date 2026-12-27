@@ -32,14 +32,10 @@ public class QsBatteryEstimateTest {
       .putExtra(BatteryManager.EXTRA_PLUGGED, 0)
       .putExtra(BatteryManager.EXTRA_STATUS, BatteryManager.BATTERY_STATUS_DISCHARGING);
 
-  @Test public void ignoresDelayedResultsAfterCollapseDisableOrConnectionToPower() {
+  @Test public void readsAutomaticallyOnExpansionAndIgnoresLateResultsAfterCollapseOrPlugIn() {
     var pending = new ArrayDeque<Runnable>();
     var estimate = new QsBatteryEstimate(label, pending::add, () -> "18:45 まで");
     estimate.battery(discharge);
-    estimate.expanded(true);
-    assertTrue(pending.isEmpty());
-    estimate.expanded(false);
-    estimate.enabled(true);
     assertTrue(pending.isEmpty());
     estimate.expanded(true);
     for (int i = 0; i < 200; i++) estimate.expanded(true);
@@ -59,7 +55,7 @@ public class QsBatteryEstimateTest {
     estimate.battery(new Intent(discharge).putExtra(BatteryManager.EXTRA_PRESENT, false));
     assertTrue(pending.isEmpty());
     estimate.battery(discharge);
-    estimate.enabled(false);
+    estimate.battery(new Intent(discharge).putExtra(BatteryManager.EXTRA_PLUGGED, BatteryManager.BATTERY_PLUGGED_AC));
     pending.remove().run();
     shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(2));
     assertTrue(pending.isEmpty());
@@ -73,7 +69,6 @@ public class QsBatteryEstimateTest {
       case 1 -> null;
       default -> throw new SecurityException();
     });
-    estimate.enabled(true);
     estimate.expanded(true);
     estimate.battery(discharge);
     shadowOf(Looper.getMainLooper()).idle();
@@ -88,9 +83,10 @@ public class QsBatteryEstimateTest {
     assertEquals(3, count.get());
   }
 
-  @Test public void onlyTheExpandedHeaderRequestsDataAndTheSettingTakesEffectLive() throws Exception {
+  @Test public void expandedHeaderIgnoresOldOptOutButStillHidesTheEstimateOnLockScreen() throws Exception {
     try (TestSystemUiReceiver system = new TestSystemUiReceiver()) {
       system.selectCombinedQs();
+      system.preferences.edit().putBoolean("qs_battery_estimate", false).commit();
       system.runtime.graph = null; // The estimate needs no clock or media dependency graph.
       ShadeLayout layout = system.runtime.combinedQs.layout;
       FrameLayout frame = new FrameLayout(app);
@@ -98,13 +94,10 @@ public class QsBatteryEstimateTest {
       Reflect.field(ShadeLayout.class, "decor").set(layout, new java.lang.ref.WeakReference<>(decor));
       decor.install();
       var estimate = (QsBatteryEstimate) Reflect.get(decor, "estimate");
-      var command = new Intent().putExtra("command", "set").putExtra("feature", Protocol.QS_BATTERY_ESTIMATE);
       try {
         decor.setOpen(true, false);
         decor.onViewAttachedToWindow(frame);
         estimate.battery(discharge);
-        assertEquals("off", estimate.status());
-        assertEquals(1, system.runtime.handleCommand(command.putExtra("enabled", true)).code());
         decor.positionHeader(Float.NaN, 0);
         assertEquals("idle", estimate.status());
         decor.expansion(1f);
@@ -114,10 +107,9 @@ public class QsBatteryEstimateTest {
         decor.positionHeader(Float.NaN, 0);
         assertEquals("idle", estimate.status());
         decor.setOpen(true, true);
+        decor.expansion(1f);
         decor.positionHeader(1f, 0);
         assertEquals("idle", estimate.status());
-        assertEquals(1, system.runtime.handleCommand(command.putExtra("enabled", false)).code());
-        assertEquals("off", estimate.status());
       } finally {
         decor.onViewDetachedFromWindow(frame);
         decor.dispose();

@@ -99,13 +99,20 @@ public class SettingsBackupTest {
     assertThrows(IOException.class, () -> parse(old.replace("notification_cards\":true", "notification_cards\":123")));
   }
 
-  @Test public void olderBackupsLeaveTheEstimateOffAndNewBackupsPreserveTheChoice() throws Exception {
+  @Test public void retiredEstimatePreferenceIsAcceptedButNeverRestoredOrExported() throws Exception {
     String json = document();
-    String field = "\"" + Protocol.QS_BATTERY_ESTIMATE + "\": false,";
-    assertTrue(json.contains(field));
-    assertFalse(parse(json.replace(field, "")).getBoolean(Protocol.QS_BATTERY_ESTIMATE, true));
-    Bundle withEstimate = parse(json.replace(field, field.replace("false", "true")));
-    assertTrue(SettingsBackup.systemUi(withEstimate).getBoolean(Protocol.QS_BATTERY_ESTIMATE));
+    String key = "qs_battery_estimate";
+    assertFalse(Protocol.isFeature(key));
+    assertFalse(json.contains(key));
+    String old = json.replace("{", "{\"qs_battery_estimate\":false,");
+    for (String backup : new String[]{old, old.replace("estimate\":false", "estimate\":true")}) {
+      Bundle restored = parse(backup);
+      assertFalse(restored.containsKey(key));
+      assertFalse(SettingsBackup.systemUi(restored).containsKey(key));
+      assertTrue(restored.getBoolean("privacy"));
+    }
+    assertThrows(IOException.class, () -> parse(old.replace("{", "{\"qs_battery_estimate\":true,")));
+    assertThrows(IOException.class, () -> parse(old.replace("estimate\":false", "estimate\":123")));
   }
 
   @Test public void oldBackupNeverGrantsFrameworkMaskAndNewBackupCanRestoreIt() throws Exception {

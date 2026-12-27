@@ -8,6 +8,7 @@ import android.util.JsonToken;
 import android.util.JsonWriter;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
+import java.util.HashSet;
 import java.util.Map;
 
 /** Only module choices cross the document boundary. Keep host diagnostics and grants private. */
@@ -45,7 +46,8 @@ final class SettingsBackup {
     try (JsonReader json = new JsonReader(new InputStreamReader(
         new ByteArrayInputStream(bytes.toByteArray()), StandardCharsets.UTF_8.newDecoder()))) {
       Bundle copy = new Bundle();
-      boolean version = false, legacyCards = false;
+      boolean version = false;
+      var retired = new HashSet<String>();
       json.beginObject();
       while (json.hasNext()) {
         String key = json.nextName();
@@ -53,11 +55,10 @@ final class SettingsBackup {
         if ("format".equals(key)) {
           if (version || !FORMAT.equals(json.nextString())) throw new IOException("Unknown format");
           version = true;
-        } else if ("notification_cards".equals(key)) {
-          // v1 backups used to include a separate card renderer. Never restore that flag.
-          if (legacyCards) throw new IOException("Duplicate preference");
+        } else if ("notification_cards".equals(key) || "qs_battery_estimate".equals(key)) {
+          // Validate flags from older v1 backups without restoring retired settings.
+          if (!retired.add(key)) throw new IOException("Duplicate preference");
           json.nextBoolean();
-          legacyCards = true;
         } else if (SHAPE.equals(key)) {
           String shape = json.nextString();
           if (!LauncherIconShape.parse(shape).name().equals(shape)) throw new IOException("Unknown shape");
@@ -69,8 +70,6 @@ final class SettingsBackup {
       json.endObject();
       if (!copy.containsKey(CombinedQsSettings.SHARE_SHEET))
         copy.putBoolean(CombinedQsSettings.SHARE_SHEET, false);
-      if (!copy.containsKey(Protocol.QS_BATTERY_ESTIMATE))
-        copy.putBoolean(Protocol.QS_BATTERY_ESTIMATE, false);
       // A v1 backup made before framework masks only opted in to the launcher.
       if (!copy.containsKey(CombinedQsSettings.SYSTEM_ICON_MASK)
           || LauncherIconShape.SYSTEM.name().equals(copy.getString(SHAPE)))

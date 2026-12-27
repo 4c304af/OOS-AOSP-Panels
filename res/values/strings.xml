@@ -154,7 +154,6 @@
     <string name="combined_qs">AOSP Quick Settings</string>
     <string name="combined_desc">AOSP tiles and brightness slider in combined mode (experimental)</string>
     <string name="qs_clock_seconds">Show seconds on the clock</string>
-    <string name="qs_battery_estimate">Show estimated battery time remaining</string>
     <string name="combined_unavailable">Factory hook unavailable</string>
     <string name="combined_waiting">Waiting for the QS factory</string>
     <string name="combined_separate">OOS separate mode</string>
