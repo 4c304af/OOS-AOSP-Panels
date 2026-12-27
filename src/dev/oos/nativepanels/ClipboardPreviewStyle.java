@@ -2,11 +2,13 @@ package dev.oos.nativepanels;
 
 import android.content.Context;
 import android.content.res.ColorStateList;
+import android.graphics.Rect;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.RippleDrawable;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
@@ -19,12 +21,13 @@ import android.widget.TextView;
 import io.github.libxposed.api.XposedInterface;
 import java.lang.ref.WeakReference;
 import java.lang.reflect.Field;
+import java.lang.reflect.Proxy;
 
 /** Restyle only the SystemUI clipboard shelf. Its controller still owns all content and actions. */
 final class ClipboardPreviewStyle {
   boolean ready;
   private WeakReference<View> styledPreview = new WeakReference<>(null);
-  private int styled;
+  private int styled, touchBindings, actionDowns;
   private String last = "idle";
 
   void install(PanelRuntime runtime) throws ReflectiveOperationException {
@@ -52,6 +55,7 @@ final class ClipboardPreviewStyle {
           return result;
         });
     ready = true;
+    runtime.module.installPart("clipboard-action-region", () -> installActionRegion(runtime, overlay));
     try {
       Class<?> controller = runtime.type("com.android.systemui.clipboardoverlay.ClipboardOverlayController");
       ClipboardMinimized compact = new ClipboardMinimized(overlay, controller, constraints);
@@ -111,7 +115,63 @@ final class ClipboardPreviewStyle {
     } catch (ReflectiveOperationException ignored) { /* Other versions use the platform text sizing. */ }
   }
 
-  String report() { return "Clipboard preview: hook=" + ready + " styled=" + styled + " last=" + last; }
+  // ColorOS checks only the preview border and remote copy chip on DOWN. A tap
+  // on Share then starts TAP_OUTSIDE before the host can launch its chooser on UP.
+  private void installActionRegion(PanelRuntime runtime, Class<?> overlay) throws ReflectiveOperationException {
+    Class<?> controller = runtime.type("com.android.systemui.clipboardoverlay.ClipboardOverlayController");
+    Field callbacks = Reflect.field(overlay, "mCallbacks");
+    Field receiver = Reflect.field(controller, "mClipboardInputEventReceiver");
+    Class<?> function = runtime.type("kotlin.jvm.functions.Function1");
+    Object unit = runtime.type("kotlin.Unit").getField("INSTANCE").get(null);
+    runtime.module.hook(receiver.getType().getDeclaredMethod("monitorOutsideTouches", function))
+        .setId("native-panels:clipboard-action-region").setExceptionMode(XposedInterface.ExceptionMode.PROTECTIVE)
+        .intercept(chain -> {
+          View preview = styledPreview.get();
+          if (preview == null || !(preview.getParent() instanceof ViewGroup root)
+              || !runtime.enabled(Protocol.CLIPBOARD)) return chain.proceed();
+          Object host = callbacks.get(root);
+          if (!controller.isInstance(host) || receiver.get(host) != chain.getThisObject()) return chain.proceed();
+          View surface = Parts.named(root, "actions_container");
+          if (surface == null || surface.getParent() != root) return chain.proceed();
+          Object callback = withActionRegion(function, chain.getArg(0), unit, surface);
+          Object result = chain.proceed(new Object[]{callback});
+          touchBindings++;
+          return result;
+        });
+  }
+
+  // Extend only the clipboard's outside-tap check. Input completion, touch delivery,
+  // sharing and URI grants all stay with SystemUI.
+  Object withActionRegion(Class<?> function, Object original, Object unit, View surface) {
+    return Proxy.newProxyInstance(function.getClassLoader(), new Class<?>[]{function}, (proxy, method, args) -> {
+      if (method.getName().equals("equals")) return proxy == args[0];
+      if (method.getName().equals("hashCode")) return System.identityHashCode(proxy);
+      if (method.getName().equals("invoke") && args[0] instanceof MotionEvent event
+          && event.getActionMasked() == MotionEvent.ACTION_DOWN && inActionRegion(surface, event)) {
+        actionDowns++;
+        return unit;
+      }
+      return Reflect.invoke(method, original, args);
+    });
+  }
+
+  private static boolean inActionRegion(View surface, MotionEvent event) {
+    if (!surface.isShown()) return false;
+    Rect area = new Rect();
+    if (!surface.getGlobalVisibleRect(area)) return false;
+    int[] origin = new int[2];
+    surface.getRootView().getLocationOnScreen(origin);
+    area.offset(origin[0], origin[1]);
+    // Same swipe allowance as AOSP ClipboardOverlayView.isInTouchRegion.
+    int pad = (int) (12 * surface.getResources().getDisplayMetrics().density);
+    area.inset(-pad, -pad);
+    return area.contains((int) event.getRawX(), (int) event.getRawY());
+  }
+
+  String report() {
+    return "Clipboard preview: hook=" + ready + " styled=" + styled + " last=" + last
+        + " touchBindings=" + touchBindings + " actionDowns=" + actionDowns;
+  }
 
   static void restoreShare(View chip, String kind, boolean sensitive) {
     if (!sensitive && ("TEXT".equals(kind) || "IMAGE".equals(kind) || "URI".equals(kind))

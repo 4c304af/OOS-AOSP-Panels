@@ -1,10 +1,13 @@
 package dev.oos.nativepanels;
 
 import static org.junit.Assert.*;
+import android.app.Activity;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Rect;
+import android.view.MotionEvent;
 import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -18,9 +21,11 @@ import java.io.File;
 import java.io.FileOutputStream;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowLooper;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 35, qualifiers = "w411dp-h891dp-mdpi")
@@ -129,6 +134,101 @@ public class ClipboardPreviewStyleTest {
     root.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
         View.MeasureSpec.makeMeasureSpec(160, View.MeasureSpec.EXACTLY));
     root.layout(0, 0, width, 160);
+  }
+
+  public interface OutsideCheck { Object invoke(Object event); }
+
+  private Rect onScreen(View view) {
+    int[] xy = new int[2];
+    view.getLocationOnScreen(xy);
+    return new Rect(xy[0], xy[1], xy[0] + view.getWidth(), xy[1] + view.getHeight());
+  }
+
+  private void tap(View target, OutsideCheck monitor) {
+    Rect chip = onScreen(target), window = onScreen(root);
+    for (int action : new int[]{MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP}) {
+      MotionEvent event = MotionEvent.obtain(0, action * 30L, action, chip.centerX(), chip.centerY(), 0);
+      monitor.invoke(event);
+      event.offsetLocation(-window.left, -window.top);
+      assertTrue(root.dispatchTouchEvent(event));
+      event.recycle();
+    }
+    ShadowLooper.idleMainLooper();
+  }
+
+  @Test public void shareAndRemoteUseTheirOwnListenersWithoutStartingOutsideDismissal() throws Exception {
+    boolean[] exiting = {false};
+    int[] clicks = {0, 0};
+    share.setOnClickListener(v -> { if (!exiting[0]) clicks[0]++; });
+    remote.setOnClickListener(v -> { if (!exiting[0]) clicks[1]++; });
+    assertTrue(apply());
+    try (var activity = Robolectric.buildActivity(Activity.class).setup().visible()) {
+      activity.get().setContentView(root);
+      ShadowLooper.idleMainLooper();
+      // The OOS outside check covers the preview and remote chip, missing Share.
+      Object unit = new Object();
+      OutsideCheck oos = value -> {
+        MotionEvent event = (MotionEvent) value;
+        if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+          Rect previewArea = onScreen(border), remoteArea = onScreen(remote);
+          previewArea.inset(-12, -12);
+          remoteArea.inset(-12, -12);
+          int x = (int) event.getRawX(), y = (int) event.getRawY();
+          if (!previewArea.contains(x, y) && !remoteArea.contains(x, y)) exiting[0] = true;
+        }
+        return unit;
+      };
+      tap(remote, oos);
+      assertFalse(exiting[0]);
+      assertArrayEquals(new int[]{0, 1}, clicks);
+      tap(share, oos);
+      assertTrue(exiting[0]);
+      assertArrayEquals(new int[]{0, 1}, clicks);
+      exiting[0] = false;
+      OutsideCheck fixed = (OutsideCheck) new ClipboardPreviewStyle()
+          .withActionRegion(OutsideCheck.class, oos, unit, scroll);
+      tap(share, fixed);
+      tap(remote, fixed);
+      assertFalse(exiting[0]);
+      assertArrayEquals(new int[]{1, 2}, clicks);
+      remote.setVisibility(View.GONE);
+      ShadowLooper.idleMainLooper();
+      tap(share, fixed);
+      assertArrayEquals(new int[]{2, 2}, clicks);
+      MotionEvent outside = MotionEvent.obtain(0, 0, MotionEvent.ACTION_DOWN, 300, 100, 0);
+      assertSame(unit, fixed.invoke(outside));
+      assertTrue(exiting[0]);
+      outside.recycle();
+    }
+  }
+
+  @Test public void actionAreaTracksMovementAndStopsFilteringWhenMinimizedOrDetached() throws Exception {
+    assertTrue(apply());
+    Object inside = new Object(), forwarded = new Object();
+    OutsideCheck original = value -> forwarded;
+    OutsideCheck fixed = (OutsideCheck) new ClipboardPreviewStyle()
+        .withActionRegion(OutsideCheck.class, original, inside, scroll);
+    MotionEvent down;
+    try (var activity = Robolectric.buildActivity(Activity.class).setup().visible()) {
+      activity.get().setContentView(root);
+      ShadowLooper.idleMainLooper();
+      Rect bounds = onScreen(scroll);
+      down = MotionEvent.obtain(0, 0, MotionEvent.ACTION_DOWN, bounds.right + 11, bounds.centerY(), 0);
+      assertSame(inside, fixed.invoke(down));
+      down.setAction(MotionEvent.ACTION_MOVE);
+      assertSame(forwarded, fixed.invoke(down));
+      down.setAction(MotionEvent.ACTION_DOWN);
+      scroll.setTranslationX(-24);
+      assertSame(forwarded, fixed.invoke(down));
+      scroll.setTranslationX(0);
+      Controller host = new Controller();
+      host.minimize(true);
+      assertSame(forwarded, fixed.invoke(down));
+      host.minimize(false);
+      assertSame(inside, fixed.invoke(down));
+    }
+    assertSame(forwarded, fixed.invoke(down));
+    down.recycle();
   }
 
   @Test public void shelfKeepsTheOriginalButtonsAndUsesThePreviewEnd() throws Exception {
