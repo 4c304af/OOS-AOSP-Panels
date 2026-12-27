@@ -313,8 +313,9 @@ public class ScreenTest {
       toggle.performClick();
       ShadowLooper.idleMainLooper(400, java.util.concurrent.TimeUnit.MILLISECONDS);
       assertFalse(readCombinedSetting(controller.get()));
+      decor = controller.get().getWindow().getDecorView();
       for (String feature : Protocol.KEYS)
-        assertTrue(feature, controller.get().getWindow().getDecorView().findViewWithTag(feature).isShown());
+        assertEquals(feature, !Protocol.QS_CLOCK_SECONDS.equals(feature), decor.findViewWithTag(feature).isShown());
       assertNull(controller.get().getContentResolver().call(CombinedQsSettings.URI, "set", null, null));
     }
   }
@@ -331,6 +332,7 @@ public class ScreenTest {
       toggle.performClick();
       ShadowLooper.idleMainLooper(400, java.util.concurrent.TimeUnit.MILLISECONDS);
       assertTrue(net.isShown());
+      assertFalse(decor.findViewWithTag(Protocol.QS_CLOCK_SECONDS).isShown());
       assertTrue(findText(decor, activity.getString(R.string.section_oos)).isShown());
       assertTrue(findText(decor, activity.getString(R.string.try_hint)).isShown());
       assertTrue(inputMethod.isShown());
