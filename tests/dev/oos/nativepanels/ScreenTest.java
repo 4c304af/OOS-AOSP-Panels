@@ -329,7 +329,7 @@ public class ScreenTest {
     }
   }
 
-  @Test public void secondsRowRequiresQuickSettingsAndPersistsAfterAcknowledgement() throws Exception {
+  @Test public void headerOptionsRequireQuickSettingsAndPersistAfterAcknowledgement() throws Exception {
     try (TestSystemUiReceiver host = new TestSystemUiReceiver()) {
       host.selectCombinedQs();
       try (ActivityController<MainActivity> controller =
@@ -337,6 +337,9 @@ public class ScreenTest {
         ShadowLooper.idleMainLooper();
         View decor = controller.get().getWindow().getDecorView();
         MaterialSwitch seconds = decor.findViewWithTag(Protocol.QS_CLOCK_SECONDS);
+        MaterialSwitch estimate = decor.findViewWithTag(Protocol.QS_BATTERY_ESTIMATE);
+        assertFalse(estimate.isShown());
+        assertFalse(estimate.isChecked());
         assertFalse(seconds.isShown());
         assertFalse(seconds.isChecked());
         assertFalse(seconds.isEnabled());
@@ -345,6 +348,12 @@ public class ScreenTest {
         assertTrue(seconds.isShown());
         assertFalse(decor.findViewWithTag("internet").isShown());
         assertTrue(seconds.isEnabled());
+        assertTrue(estimate.isShown());
+        assertTrue(estimate.isEnabled());
+        estimate.performClick();
+        ShadowLooper.idleMainLooper();
+        assertTrue(estimate.isChecked());
+        assertTrue(host.preferences.getBoolean(Protocol.QS_BATTERY_ESTIMATE, false));
         seconds.performClick();
         assertFalse(seconds.isChecked());
         assertFalse(seconds.isEnabled());
@@ -355,12 +364,15 @@ public class ScreenTest {
         ShadowLooper.idleMainLooper();
         decor = controller.get().getWindow().getDecorView();
         seconds = decor.findViewWithTag(Protocol.QS_CLOCK_SECONDS);
+        estimate = decor.findViewWithTag(Protocol.QS_BATTERY_ESTIMATE);
+        assertTrue(estimate.isChecked());
         assertTrue(seconds.isShown());
         assertTrue(seconds.isChecked());
         assertTrue(seconds.isEnabled());
         decor.findViewWithTag("combined_qs").performClick();
         assertFalse(seconds.isEnabled());
         assertTrue(seconds.isChecked());
+        assertFalse(estimate.isEnabled());
         ShadowLooper.idleMainLooper(400, java.util.concurrent.TimeUnit.MILLISECONDS);
         assertFalse(seconds.isShown());
         assertTrue(decor.findViewWithTag("internet").isShown());
@@ -468,7 +480,7 @@ public class ScreenTest {
       assertFalse(readCombinedSetting(controller.get()));
       decor = controller.get().getWindow().getDecorView();
       for (String feature : Protocol.KEYS)
-        assertEquals(feature, !Protocol.QS_CLOCK_SECONDS.equals(feature), decor.findViewWithTag(feature).isShown());
+        assertEquals(feature, !Protocol.qsOption(feature), decor.findViewWithTag(feature).isShown());
       assertNull(controller.get().getContentResolver().call(CombinedQsSettings.URI, "set", null, null));
     }
   }
@@ -920,7 +932,7 @@ public class ScreenTest {
       ShadowLooper.idleMainLooper(400, java.util.concurrent.TimeUnit.MILLISECONDS);
       assertNotSame(offIcon, qs.getThumbIconDrawable().getCurrent());
       for (String[] group : new String[][]{
-          {"combined_qs", Protocol.QS_CLOCK_SECONDS},
+          {"combined_qs", Protocol.QS_CLOCK_SECONDS, Protocol.QS_BATTERY_ESTIMATE},
           {CombinedQsSettings.SCREENSHOT, CombinedQsSettings.HIDE_MIND_SPACE, CombinedQsSettings.SHOW_DELETE}}) {
         View main = root.findViewWithTag(group[0]);
         main.getLocationInWindow(position);
@@ -935,7 +947,7 @@ public class ScreenTest {
         }
       }
       for (int[] labels : new int[][]{
-          {R.string.combined_qs, R.string.qs_clock_seconds},
+          {R.string.combined_qs, R.string.qs_clock_seconds, R.string.qs_battery_estimate},
           {R.string.lock_overflow, R.string.lock_capsule_colors},
           {R.string.clipboard_overlay, R.string.clipboard_sync_toast},
           {R.string.screenshot_preview, R.string.screenshot_hide_mind_space, R.string.screenshot_show_delete},

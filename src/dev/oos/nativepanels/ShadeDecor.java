@@ -92,7 +92,8 @@ final class ShadeDecor implements View.OnAttachStateChangeListener, ViewTreeObse
   private final TextClock clock, date;
   private Object clockGraph;
   private final android.graphics.Rect clockBounds = new android.graphics.Rect();
-  private final TextView battery;
+  private final TextView battery, estimateLabel;
+  private final QsBatteryEstimate estimate;
   record ButtonColors(int activeBackground, int activeIcon, int inactiveBackground, int inactiveIcon) {}
   private final java.util.Map<ImageButton, ButtonColors> buttons = new java.util.WeakHashMap<>();
   private ButtonColors fallbackColors;
@@ -114,6 +115,7 @@ final class ShadeDecor implements View.OnAttachStateChangeListener, ViewTreeObse
     @Override public void onReceive(Context c, Intent intent) {
       if (Intent.ACTION_BATTERY_CHANGED.equals(intent.getAction())) updateBattery(intent);
       else if (runtime != null) {
+        estimate.expanded(false);
         preview.reset();
         if (statusIcons != null) statusIcons.bindUser();
         layout.media.stop();
@@ -142,10 +144,29 @@ final class ShadeDecor implements View.OnAttachStateChangeListener, ViewTreeObse
     hasAutomaticBrightness = glyph != 0 && ((available != 0 && context.getResources().getBoolean(available))
         || (sensors != null && sensors.getDefaultSensor(android.hardware.Sensor.TYPE_LIGHT) != null));
     header = new LinearLayout(context) {
+      @Override protected void measureChildWithMargins(View child, int widthSpec, int widthUsed,
+          int heightSpec, int heightUsed) {
+        if (child == estimateLabel && MeasureSpec.getMode(widthSpec) != MeasureSpec.UNSPECIFIED) {
+          // Measure against the current icon group, including changes to the privacy chip.
+          // The weighted date gets its final width after the other children.
+          var margins = (LinearLayout.LayoutParams) date.getLayoutParams();
+          int needed = getPaddingLeft() + getPaddingRight() + clock.getMeasuredWidth()
+              + details.getMeasuredWidth() + margins.getMarginStart() + margins.getMarginEnd()
+              + textWidth(date) + textWidth(estimateLabel);
+          if (needed > MeasureSpec.getSize(widthSpec)) {
+            int zero = MeasureSpec.makeMeasureSpec(0, MeasureSpec.EXACTLY);
+            child.measure(zero, zero);
+            return;
+          }
+        }
+        super.measureChildWithMargins(child, widthSpec, widthUsed, heightSpec, heightUsed);
+      }
+
       @Override protected void onConfigurationChanged(Configuration config) {
         super.onConfigurationChanged(config);
         applyHeaderTypography();
-        refreshClockFormat();
+        estimate.expanded(false);
+        refreshHeaderSettings();
         refreshInsets = true;
         checkOrientation();
         if (statusIcons != null) statusIcons.updateSpacing();
@@ -168,7 +189,11 @@ final class ShadeDecor implements View.OnAttachStateChangeListener, ViewTreeObse
     date = headerClock(context, true);
     battery = new TextView(context);
     battery.setTextSize(14);
-    for (TextView text : new TextView[]{clock, date, battery}) {
+    estimateLabel = new TextView(context);
+    estimateLabel.setTextSize(14);
+    estimateLabel.setPaddingRelative(dp(4), 0, 0, 0);
+    estimate = new QsBatteryEstimate(context, estimateLabel);
+    for (TextView text : new TextView[]{clock, date, battery, estimateLabel}) {
       text.setSingleLine(true);
       text.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
       text.setGravity(Gravity.CENTER_VERTICAL);
@@ -184,6 +209,7 @@ final class ShadeDecor implements View.OnAttachStateChangeListener, ViewTreeObse
     fill.setMarginEnd(dp(8));
     header.addView(date, fill);
     header.addView(details, new LinearLayout.LayoutParams(-2, -2));
+    header.addView(estimateLabel, new LinearLayout.LayoutParams(-2, -2));
     details.addView(battery);
     statusIcons = runtime == null ? null : new CombinedStatusIcons(runtime, details, battery);
     header.setVisibility(View.INVISIBLE);
@@ -385,10 +411,16 @@ final class ShadeDecor implements View.OnAttachStateChangeListener, ViewTreeObse
     headerHost.setTranslationY(remainingTranslation(headerTranslation, inherited));
   }
 
+  private static int textWidth(TextView text) {
+    return text.getCompoundPaddingLeft() + text.getCompoundPaddingRight()
+        + (int)Math.ceil(android.text.Layout.getDesiredWidth(text.getText(), text.getPaint()));
+  }
+
   void positionHeader(float lockProgress, float parentTranslation) {
     header.setVisibility(sharedHeader.placed() && preview.visible() ? View.INVISIBLE : View.VISIBLE);
     boolean direct = Float.isFinite(lockProgress);
-    float p = direct ? 1f : splitLayout() ? 0f : fraction;
+    boolean split = !direct && splitLayout();
+    float p = direct ? 1f : split ? 0f : fraction;
     int extra = expandedHeight() - headerHeight();
     float opacity = LockscreenQsMotion.chromeAlpha(lockProgress);
     if (runtime != null && clockGraph != runtime.graph) bindClockAction();
@@ -417,9 +449,16 @@ final class ShadeDecor implements View.OnAttachStateChangeListener, ViewTreeObse
     clock.setTranslationY(clockY);
     date.setTranslationY(rowY);
     details.setTranslationY(rowY);
+    float expandedAlpha = Math.max(0f, (p - .58f) / .42f);
+    estimate.expanded(listening && open && !lockedShade && !preview.visible()
+        && (split || expandedAlpha > 0f));
+    if (estimateLabel.getVisibility() == View.VISIBLE) {
+      estimateLabel.setTranslationY(rowY);
+      estimateLabel.setAlpha(estimateLabel.getWidth() == 0 ? 0f : split ? 1f : expandedAlpha);
+    }
     // As in AOSP the two date positions fade separately. Move between them
     // only while the date is invisible, leaving the live icon group in place.
-    date.setAlpha(p < .14f ? 1f - p / .14f : Math.max(0f, (p - .58f) / .42f));
+    date.setAlpha(p < .14f ? 1f - p / .14f : expandedAlpha);
     clockTarget(date, open && opacity > 0f && date.getAlpha() > 0f && !preview.visible());
     date.setTranslationX(p < .58f ? 0f : (rtl ? 1 : -1) * (clock.getWidth() + dp(10)));
   }
@@ -458,7 +497,8 @@ final class ShadeDecor implements View.OnAttachStateChangeListener, ViewTreeObse
 
   private int styledNightMode = -1;
 
-  void refreshClockFormat() {
+  void refreshHeaderSettings() {
+    estimate.enabled(runtime != null && runtime.enabled(Protocol.QS_BATTERY_ESTIMATE));
     Locale current = context.getResources().getConfiguration().getLocales().get(0);
     boolean seconds = runtime != null && runtime.enabled(Protocol.QS_CLOCK_SECONDS);
     // TextClock owns the visibility-aware ticker and the user's 12/24-hour selection.
@@ -469,7 +509,7 @@ final class ShadeDecor implements View.OnAttachStateChangeListener, ViewTreeObse
 
   private void style() {
     locale = context.getResources().getConfiguration().getLocales().get(0);
-    refreshClockFormat();
+    refreshHeaderSettings();
     String day = DateFormat.getBestDateTimePattern(locale, "MMMEd");
     date.setFormat12Hour(day);
     date.setFormat24Hour(day);
@@ -477,7 +517,7 @@ final class ShadeDecor implements View.OnAttachStateChangeListener, ViewTreeObse
     boolean dark = styledNightMode == Configuration.UI_MODE_NIGHT_YES;
     foreground = context.getColor(dark ? android.R.color.system_neutral1_100 : android.R.color.system_neutral1_900);
     fallbackColors = systemButtonColors(dark);
-    for (TextView text : new TextView[]{clock, date, battery}) text.setTextColor(foreground);
+    for (TextView text : new TextView[]{clock, date, battery, estimateLabel}) text.setTextColor(foreground);
     buttons.keySet().forEach(this::paintButton);
     if (statusIcons != null) statusIcons.tint(foreground);
   }
@@ -589,7 +629,8 @@ final class ShadeDecor implements View.OnAttachStateChangeListener, ViewTreeObse
 
   String report() {
     return "QS layout: headerInContent=" + (headerHost != null && headerHost.isAttachedToWindow() && headerHost.getParent() != frame) + " split=" + splitLayout() + " lastSplitHeader=" + lastSharedWidth + "x" + lastSharedHeight + " oosIconsHidden=" + splitChrome.suppressed() + " inset(portrait/split)=" + lastPortraitInset + "/" + lastSplitInset + " headerY=" + headerTranslation + " header=" + header.getHeight() + "px mode=" + (hasAutomaticBrightness ? "supported" : "unavailable")
-        + " iconGroup=" + (statusIcons == null ? "none" : statusIcons.status()) + " brightnessInSlider=" + buttons.keySet().stream().anyMatch(View::isAttachedToWindow) + " brightnessObserver=" + (resolver != null)
+        + " iconGroup=" + (statusIcons == null ? "none" : statusIcons.status()) + " estimate=" + estimate.status()
+        + " brightnessInSlider=" + buttons.keySet().stream().anyMatch(View::isAttachedToWindow) + " brightnessObserver=" + (resolver != null)
         + " inlineDragStarts=" + dragStarts + " previews=" + preview.shown + " previewActive=" + preview.visible() + " mirrorClears=" + mirrorClears
         + " hapticsAccepted/requests=" + hapticAccepted + "/" + hapticRequests;
   }
@@ -601,6 +642,7 @@ final class ShadeDecor implements View.OnAttachStateChangeListener, ViewTreeObse
     checkOpeningAlpha = opening;
     lockedShade = restricted;
     open = value;
+    if (!value || restricted) estimate.expanded(false);
     if (layout != null && (!value || restricted)) {
       layout.media.frames.reset();
       layout.touch.cancelGestures();
@@ -655,6 +697,7 @@ final class ShadeDecor implements View.OnAttachStateChangeListener, ViewTreeObse
 
   void dispose() {
     disposed = true;
+    estimate.expanded(false);
     if (statusIcons != null) statusIcons.dispose();
     restoreSharedHeader();
     preview.reset();
@@ -688,6 +731,8 @@ final class ShadeDecor implements View.OnAttachStateChangeListener, ViewTreeObse
       bindBrightness();
     } else {
       listening = false;
+      estimate.expanded(false);
+      estimate.battery(null);
       if (statusIcons != null) statusIcons.active(false);
       context.unregisterReceiver(changes);
       unbindBrightness();
@@ -695,6 +740,7 @@ final class ShadeDecor implements View.OnAttachStateChangeListener, ViewTreeObse
   }
 
   private void updateBattery(Intent intent) {
+    estimate.battery(intent);
     int level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
     int scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 0);
     battery.setText(level < 0 || scale <= 0 ? "" : NumberFormat.getPercentInstance(locale).format((double) level / scale));

@@ -171,7 +171,7 @@ final class PanelRuntime {
           note(enable ? R.string.ime_on : R.string.ime_off);
         } else {
           prefs.edit().putBoolean(feature, enable).apply();
-          if (Protocol.QS_CLOCK_SECONDS.equals(feature)) combinedQs.layout.refreshClockFormat();
+          if (Protocol.qsOption(feature)) combinedQs.layout.refreshHeaderSettings();
           if (Protocol.LOCK_OVERFLOW.equals(feature)) overflow.refresh();
           note(R.string.hook_state, featureName(feature), enable);
         }
@@ -237,8 +237,8 @@ final class PanelRuntime {
     SharedPreferences.Editor editor = prefs.edit();
     for (String key : Protocol.KEYS) {
       if ("ime".equals(key)) continue;
-      // Clock seconds may become active after restoring the QS startup switch.
-      boolean needsGrid = Protocol.QS_CLOCK_SECONDS.equals(key);
+      // Header options may become active after restoring the QS startup switch.
+      boolean needsGrid = Protocol.qsOption(key);
       boolean on = input.getBoolean(key);
       if (on && !needsGrid && !available(key) && !saved(key)) skipped = true;
       else editor.putBoolean(key, on);
@@ -251,7 +251,7 @@ final class PanelRuntime {
       skipped = true;
       note(R.string.ime_problem, denied.toString());
     }
-    combinedQs.layout.refreshClockFormat();
+    combinedQs.layout.refreshHeaderSettings();
     overflow.refresh();
     return skipped ? Protocol.PARTIAL : 1;
   }
@@ -274,7 +274,7 @@ final class PanelRuntime {
       case Protocol.CLIPBOARD_TOAST -> clipboardToasts.ready;
       case Protocol.LOCK_OVERFLOW -> overflow.ready;
       case Protocol.LOCK_CAPSULE_COLORS -> capsuleColors.ready;
-      case Protocol.QS_CLOCK_SECONDS -> combinedQs.status == R.string.combined_selected;
+      case Protocol.QS_CLOCK_SECONDS, Protocol.QS_BATTERY_ESTIMATE -> combinedQs.status == R.string.combined_selected;
       case "ime" -> imeMenu != null;
       case "internet" -> graph != null && (wifiHook || detailsHook);
       case "bluetooth" -> graph != null && detailsHook;
@@ -485,6 +485,7 @@ final class PanelRuntime {
       case Protocol.LOCK_OVERFLOW -> R.string.lock_overflow;
       case Protocol.LOCK_CAPSULE_COLORS -> R.string.lock_capsule_colors;
       case Protocol.QS_CLOCK_SECONDS -> R.string.qs_clock_seconds;
+      case Protocol.QS_BATTERY_ESTIMATE -> R.string.qs_battery_estimate;
       case "flashlight" -> R.string.flashlight;
       case "ime" -> R.string.ime;
       default -> R.string.unknown_panel;

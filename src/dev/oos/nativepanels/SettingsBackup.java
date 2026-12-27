@@ -67,6 +67,8 @@ final class SettingsBackup {
         } else throw new IOException("Unknown preference");
       }
       json.endObject();
+      if (!copy.containsKey(Protocol.QS_BATTERY_ESTIMATE))
+        copy.putBoolean(Protocol.QS_BATTERY_ESTIMATE, false);
       // A v1 backup made before framework masks only opted in to the launcher.
       if (!copy.containsKey(CombinedQsSettings.SYSTEM_ICON_MASK)
           || LauncherIconShape.SYSTEM.name().equals(copy.getString(SHAPE)))

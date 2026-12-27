@@ -87,6 +87,15 @@ public class SettingsBackupTest {
     assertThrows(IOException.class, () -> parse(old.replace("notification_cards\":true", "notification_cards\":123")));
   }
 
+  @Test public void olderBackupsLeaveTheEstimateOffAndNewBackupsPreserveTheChoice() throws Exception {
+    String json = document();
+    String field = "\"" + Protocol.QS_BATTERY_ESTIMATE + "\": false,";
+    assertTrue(json.contains(field));
+    assertFalse(parse(json.replace(field, "")).getBoolean(Protocol.QS_BATTERY_ESTIMATE, true));
+    Bundle withEstimate = parse(json.replace(field, field.replace("false", "true")));
+    assertTrue(SettingsBackup.systemUi(withEstimate).getBoolean(Protocol.QS_BATTERY_ESTIMATE));
+  }
+
   @Test public void oldBackupNeverGrantsFrameworkMaskAndNewBackupCanRestoreIt() throws Exception {
     String json = document();
     String key = CombinedQsSettings.SYSTEM_ICON_MASK;

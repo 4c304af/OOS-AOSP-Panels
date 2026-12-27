@@ -10,7 +10,7 @@
 
 | Area | Features |
 | --- | --- |
-| Quick Settings and status bar | AOSP tiles and brightness slider, media cards, two columns in landscape, a clock with optional seconds, clock and date shortcuts to alarms and calendar, a separate Android screen recording tile and the AOSP battery icon |
+| Quick Settings and status bar | AOSP tiles and brightness slider, media cards, two columns in landscape, optional clock seconds, estimated battery time in expanded Quick Settings, clock and date shortcuts to alarms and calendar, a separate Android screen recording tile and the AOSP battery icon |
 | OOS Quick Settings | Replace individual panels for Internet, Bluetooth, media output, Do Not Disturb, flashlight brightness, user switching and privacy |
 | Notifications | Long-press to manage notification channels. In Classic mode with AOSP Quick Settings, the History, Clear all and Settings buttons use COE notification colors when available and system colors otherwise |
 | Lock screen | Group extra notification icons in a pill. Give the bottom notification pill a solid background that matches the theme |

@@ -145,6 +145,7 @@
     <string name="combined_qs">原生快速设置</string>
     <string name="combined_desc">在合并模式下使用原生磁贴和亮度滑块（实验性）</string>
     <string name="qs_clock_seconds">时钟显示秒数</string>
+    <string name="qs_battery_estimate">显示预计剩余续航时间</string>
     <string name="combined_unavailable">无法接入快速设置的创建流程</string>
     <string name="combined_waiting">等待系统创建快速设置</string>
     <string name="combined_separate">OOS 分离模式</string>

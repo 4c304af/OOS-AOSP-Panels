@@ -146,6 +146,7 @@
     <string name="combined_qs">AOSP クイック設定</string>
     <string name="combined_desc">統合表示で AOSP のタイルと明るさスライダーを使用（試験機能）</string>
     <string name="qs_clock_seconds">時計に秒を表示</string>
+    <string name="qs_battery_estimate">バッテリーの推定残り時間を表示</string>
     <string name="combined_unavailable">クイック設定の生成処理に接続できません</string>
     <string name="combined_waiting">クイック設定の生成待ち</string>
     <string name="combined_separate">OOS の分割表示</string>

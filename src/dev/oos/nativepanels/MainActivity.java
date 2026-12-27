@@ -335,7 +335,8 @@ public final class MainActivity extends AppCompatActivity {
     page.addView(stateCard);
     LinearLayout quick = section(page, R.string.section_quick);
     feature(quick, "combined_qs", R.string.combined_qs, R.string.combined_desc, R.drawable.ic_combined_qs,
-        new Option(Protocol.QS_CLOCK_SECONDS, R.string.qs_clock_seconds, R.drawable.ic_clock));
+        new Option(Protocol.QS_CLOCK_SECONDS, R.string.qs_clock_seconds, R.drawable.ic_clock),
+        new Option(Protocol.QS_BATTERY_ESTIMATE, R.string.qs_battery_estimate, R.drawable.ic_battery));
     featureNames.put(Protocol.FOOTER, R.string.notification_footer);
     feature(quick, CombinedQsSettings.HOME_BATTERY, R.string.home_battery, 0, R.drawable.ic_battery);
 
@@ -1288,7 +1289,7 @@ public final class MainActivity extends AppCompatActivity {
         toggle.setChecked(stored);
         // An unavailable hook can still be turned off if the host confirms it was enabled.
         item.setEnabled(connected && !pendingSettings.contains(key)
-            && (combined || !Protocol.QS_CLOCK_SECONDS.equals(key))
+            && (combined || !Protocol.qsOption(key))
             && (availableFeatures.getBoolean(key) || (stored && !"ime".equals(key))));
       }
     }
