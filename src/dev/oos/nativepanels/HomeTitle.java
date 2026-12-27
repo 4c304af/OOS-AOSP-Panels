@@ -48,11 +48,12 @@ final class HomeTitle extends MaterialTextView {
       long now = SystemClock.uptimeMillis();
       if (now - lastTap > MAX_GAP_MS) taps = 0;
       lastTap = now;
-      if (++taps < TAPS) return;
+      boolean toggle = ++taps == TAPS;
+      performHapticFeedback(toggle ? HapticFeedbackConstants.CONFIRM : HapticFeedbackConstants.CLOCK_TICK);
+      if (!toggle) return;
       taps = 0;
       updateArtwork(!showingEgret);
       preferences.edit().putBoolean(EGRET, showingEgret).apply();
-      performHapticFeedback(HapticFeedbackConstants.CONFIRM);
     });
   }
 

@@ -1,6 +1,7 @@
 package dev.oos.nativepanels;
 
 import static org.junit.Assert.*;
+import static org.robolectric.Shadows.shadowOf;
 
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
@@ -10,6 +11,7 @@ import android.os.SystemClock;
 import android.text.Layout;
 import android.text.Spanned;
 import android.text.style.ForegroundColorSpan;
+import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
 import android.widget.TextView;
@@ -65,16 +67,16 @@ public class HomeTitleTest {
       float left = layout.getPrimaryHorizontal(start);
       float x = (left + layout.getPrimaryHorizontal(start + version.length())) / 2;
       float y = line.exactCenterY();
-      for (int i = 0; i < 6; i++) tap(title, x, y);
+      for (int i = 0; i < 6; i++) tapVersion(title, x, y, HapticFeedbackConstants.CLOCK_TICK);
       ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS);
-      tap(title, x, y);
+      tapVersion(title, x, y, HapticFeedbackConstants.CLOCK_TICK);
       assertTrue(original.sameAs(draw(title)));
       Rect name = new Rect();
       title.getLineBounds(0, name);
       tap(title, 10, name.exactCenterY());
-      for (int i = 0; i < 6; i++) tap(title, x, y);
+      for (int i = 0; i < 6; i++) tapVersion(title, x, y, HapticFeedbackConstants.CLOCK_TICK);
       assertTrue(original.sameAs(draw(title)));
-      tap(title, x, y);
+      tapVersion(title, x, y, HapticFeedbackConstants.CONFIRM);
       Bitmap bird = draw(title);
       assertFalse(original.sameAs(bird));
       assertEquals(label, title.getContentDescription().toString());
@@ -87,8 +89,11 @@ public class HomeTitleTest {
       controller.recreate();
       title = heading(controller.get(), width);
       assertTrue(bird.sameAs(draw(title)));
-      for (int i = 0; i < 7; i++) tap(title, x, y);
+      for (int i = 0; i < 6; i++) tapVersion(title, x, y, HapticFeedbackConstants.CLOCK_TICK);
+      tapVersion(title, x, y, HapticFeedbackConstants.CONFIRM);
       assertTrue(original.sameAs(draw(title)));
+      tap(title, 10, name.exactCenterY());
+      assertEquals(HapticFeedbackConstants.CONFIRM, shadowOf(title).lastHapticFeedbackPerformed());
     }
   }
 
@@ -112,6 +117,11 @@ public class HomeTitleTest {
         View.MeasureSpec.makeMeasureSpec(1782, View.MeasureSpec.EXACTLY));
     root.layout(0, 0, width, 1782);
     return root.findViewWithTag("home_title");
+  }
+
+  private static void tapVersion(View view, float x, float y, int feedback) {
+    tap(view, x, y);
+    assertEquals(feedback, shadowOf(view).lastHapticFeedbackPerformed());
   }
 
   private static void tap(View view, float x, float y) {
