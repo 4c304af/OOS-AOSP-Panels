@@ -71,7 +71,7 @@ final class BluetoothDetailsHook {
           try {
             if (Build.VERSION.SDK_INT >= 36 && eligible(activity.getClass().getName(), activity.getIntent())
                 && !((boolean)setup.invoke(null, activity.getIntent()))
-                && BluetoothDetailsSettings.readEnabled(activity)) prepare(activity);
+                && BluetoothDetailsSettings.readEnabled(module, activity)) prepare(activity);
           } catch (ReflectiveOperationException | RuntimeException unavailable) {
             owned.remove(activity);
           }

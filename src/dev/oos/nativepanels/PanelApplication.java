@@ -5,9 +5,18 @@ import android.app.Application;
 /** Owns the process-wide framework connection without retaining a settings Activity. */
 public final class PanelApplication extends Application {
   private final ScopeServiceConnection scopeService = new ScopeServiceConnection();
+  private SettingsPublisher publisher;
   private PermissionDialogScope permissionScope;
   private BluetoothDetailsScope bluetoothDetailsScope;
   private OptionalSettingsScope launcherScope, screenshotScope;
+
+  @Override public void onCreate() {
+    super.onCreate();
+    publisher = new SettingsPublisher(CombinedQsSettings.settings(this));
+    scopeService.listen(publisher);
+  }
+
+  SettingsPublisher publisher() { return publisher; }
 
   OptionalSettingsScope screenshotScope() {
     if (screenshotScope == null) {

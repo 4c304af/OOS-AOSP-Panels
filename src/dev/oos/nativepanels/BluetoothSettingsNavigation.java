@@ -59,10 +59,10 @@ final class BluetoothSettingsNavigation {
         runtime.type("com.android.systemui.animation.Expandable")));
   }
 
-  static Intent redirect(Context context, Intent original) {
+  private Intent redirect(Context context, Intent original) {
     if (original == null) return null;
     boolean nativeDetails = BluetoothDetailsIntents.isNativeDetails(original)
-        && BluetoothDetailsSettings.readEnabled(context);
+        && BluetoothDetailsSettings.readEnabled(runtime.module, context);
     return redirect(context, original, nativeDetails);
   }
 

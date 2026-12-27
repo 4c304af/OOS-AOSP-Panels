@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Bundle;
+import io.github.libxposed.api.XposedInterface;
 
 /** A separate control channel for PermissionController, independent of SystemUI. */
 final class PermissionDialogSettings {
@@ -13,13 +14,9 @@ final class PermissionDialogSettings {
   static final String REPORT = "save_permission_dialog_diagnostics";
   private static final int MAX_REPORT_LENGTH = 4096;
 
-  static boolean readEnabled(Context caller) {
-    try {
-      Bundle result = caller.getContentResolver().call(URI, QUERY, null, null);
-      return result != null && result.getBoolean(QUERY, false);
-    } catch (RuntimeException unavailable) {
-      return false;
-    }
+  static boolean readEnabled(XposedInterface framework, Context caller) {
+    Bundle result = HostPreferences.read(HostPreferences.open(framework), caller, URI, QUERY);
+    return result != null && result.getBoolean(QUERY, false);
   }
 
   static boolean report(Context caller, String text) {

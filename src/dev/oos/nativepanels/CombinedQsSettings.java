@@ -5,6 +5,7 @@ import android.content.SharedPreferences;
 import android.net.Uri;
 
 final class CombinedQsSettings {
+  static final String REMOTE_GROUP = "shade";
   static final String AUTHORITY = "dev.oos.nativepanels.combinedqs";
   static final String QUERY = "combined_qs_enabled";
   // Preserve the status bar switch across upgrades from 0.6.19.
@@ -29,7 +30,7 @@ final class CombinedQsSettings {
   static final Uri URI = Uri.parse("content://" + AUTHORITY);
   static final Uri LAUNCHER_URI = Uri.parse("content://dev.oos.nativepanels.launchericons");
 
-  private static SharedPreferences settings(Context context) {
+  static SharedPreferences settings(Context context) {
     return context.createDeviceProtectedStorageContext()
         .getSharedPreferences("shade", Context.MODE_PRIVATE);
   }

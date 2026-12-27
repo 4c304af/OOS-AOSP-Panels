@@ -42,7 +42,7 @@ public class PermissionDialogSettingsTest {
 
   @Test public void startsDisabledAndCanBeChangedWhileSystemUiIsOffline() {
     assertFalse(CombinedQsSettings.enabled(context, CombinedQsSettings.PERMISSION_DIALOG));
-    assertFalse(PermissionDialogSettings.readEnabled(context));
+    assertFalse(PermissionDialogSettings.readEnabled(null, context));
     try (ActivityController<MainActivity> controller =
         Robolectric.buildActivity(MainActivity.class).setup().visible()) {
       MainActivity activity = controller.get();
@@ -51,7 +51,7 @@ public class PermissionDialogSettingsTest {
       assertFalse(permission.isChecked());
       assertTrue(permission.isEnabled());
       permission.performClick();
-      assertTrue(PermissionDialogSettings.readEnabled(context));
+      assertTrue(PermissionDialogSettings.readEnabled(null, context));
 
       toggle(activity, "combined_qs").performClick();
       ShadowLooper.idleMainLooper(400, java.util.concurrent.TimeUnit.MILLISECONDS);
@@ -63,7 +63,7 @@ public class PermissionDialogSettingsTest {
       assertTrue(permission.isChecked());
       assertTrue(permission.isShown());
       permission.performClick();
-      assertFalse(PermissionDialogSettings.readEnabled(context));
+      assertFalse(PermissionDialogSettings.readEnabled(null, context));
 
       for (Intent intent : Shadows.shadowOf(activity.getApplication()).getBroadcastIntents())
         assertNotEquals(CombinedQsSettings.PERMISSION_DIALOG, intent.getStringExtra("feature"));
@@ -128,7 +128,7 @@ public class PermissionDialogSettingsTest {
     PermissionDialogSettings.report(context, "Last known report");
     String before = PermissionDialogSettings.diagnostic(context);
     ShadowBinder.setCallingUid(OTHER_UID);
-    assertFalse(PermissionDialogSettings.readEnabled(context));
+    assertFalse(PermissionDialogSettings.readEnabled(null, context));
     PermissionDialogSettings.report(context, "This call must not replace the stored report");
     assertEquals(before, PermissionDialogSettings.diagnostic(context));
     assertTrue(CombinedQsSettings.enabled(context, CombinedQsSettings.PERMISSION_DIALOG));

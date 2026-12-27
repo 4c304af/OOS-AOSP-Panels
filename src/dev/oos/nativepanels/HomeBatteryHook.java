@@ -52,7 +52,7 @@ final class HomeBatteryHook {
   private boolean enabled(Context context) {
     if (enabled != null) return enabled;
     try {
-      var setting = SystemUiStartupSettings.read(context, CombinedQsSettings.HOME_BATTERY);
+      var setting = SystemUiStartupSettings.read(runtime.module, context, CombinedQsSettings.HOME_BATTERY);
       settingSource = setting.source();
       enabled = setting.enabled();
     } catch (RuntimeException e) { warning("preference", e); }

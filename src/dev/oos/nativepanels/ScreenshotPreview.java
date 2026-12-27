@@ -58,7 +58,7 @@ final class ScreenshotPreview {
                 v.removeOnAttachStateChangeListener(this);
               }
             });
-            return settings(view.getContext());
+            return settings(module, view.getContext());
           });
           if (settings.getBoolean(CombinedQsSettings.SCREENSHOT)) {
             try {
@@ -85,12 +85,11 @@ final class ScreenshotPreview {
     module.installPart("screenshot-dismiss", () -> ScreenshotMotion.install(module, type));
   }
 
-  private static Bundle settings(Context context) {
-    try {
-      Bundle setting = context.getContentResolver().call(CombinedQsSettings.SCREENSHOT_URI,
-          CombinedQsSettings.SCREENSHOT, null, null);
-      return setting != null ? setting : Bundle.EMPTY;
-    } catch (RuntimeException unavailable) { return Bundle.EMPTY; }
+  static Bundle settings(XposedInterface framework, Context context) {
+    Bundle setting = HostPreferences.read(HostPreferences.open(framework), context,
+        CombinedQsSettings.SCREENSHOT_URI, CombinedQsSettings.SCREENSHOT,
+        CombinedQsSettings.HIDE_MIND_SPACE, CombinedQsSettings.SHOW_DELETE);
+    return setting != null ? setting : Bundle.EMPTY;
   }
 
   // Resolve actions by host identity, independently of language, visibility and order.

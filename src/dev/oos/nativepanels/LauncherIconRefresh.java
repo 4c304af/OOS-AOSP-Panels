@@ -91,16 +91,8 @@ final class LauncherIconRefresh implements ComponentCallbacks {
           if (watcher == null) {
             Context app = ((Activity) chain.getThisObject()).getApplicationContext();
             watcher = new LauncherIconRefresh(app, icons, source);
-            try {
-              app.getContentResolver().registerContentObserver(CombinedQsSettings.LAUNCHER_URI, false, watcher.settingObserver);
-              watcher.observing = true;
-            } catch (RuntimeException unavailable) {
-              // A resume can still read the current setting when observation is unavailable.
-            }
           }
-          // Also catches changes made while the launcher or the settings provider was unavailable.
-          if (watcher.observing && watcher.settingKnown) watcher.schedule();
-          else watcher.readSetting();
+          watcher.resume(module);
         } catch (RuntimeException | LinkageError unavailable) {
           // A launcher without the optional provider access keeps its normal lifecycle.
         }
@@ -118,6 +110,11 @@ final class LauncherIconRefresh implements ComponentCallbacks {
   private boolean enabled;
   private boolean settingKnown;
   private boolean observing;
+  private SharedPreferences remote;
+  // SharedPreferences keeps weak listeners. Keep this one alive with the launcher hook.
+  private final SharedPreferences.OnSharedPreferenceChangeListener remoteObserver = (preferences, key) -> {
+    if (key == null || CombinedQsSettings.LAUNCHER_ICONS.equals(key)) main.post(this::readSetting);
+  };
   private final ContentObserver settingObserver = new ContentObserver(main) {
     @Override public void onChange(boolean selfChange) { readSetting(); }
   };
@@ -132,14 +129,33 @@ final class LauncherIconRefresh implements ComponentCallbacks {
     prefs = app.getSharedPreferences("dev.oos.nativepanels.launcher_icons", Context.MODE_PRIVATE);
   }
 
+  void resume(XposedInterface framework) {
+    if (remote == null) {
+      remote = HostPreferences.open(framework);
+      try {
+        if (remote != null) {
+          remote.registerOnSharedPreferenceChangeListener(remoteObserver);
+        } else if (!observing) {
+          app.getContentResolver().registerContentObserver(CombinedQsSettings.LAUNCHER_URI, false, settingObserver);
+          observing = true;
+        }
+      } catch (RuntimeException | LinkageError unavailable) {
+        // Re-read on resume if the framework does not support change listeners.
+      }
+    }
+    if (remote == null && observing && settingKnown) schedule();
+    else readSetting();
+  }
+
   private void readSetting() {
+    Bundle setting = HostPreferences.read(remote, app, CombinedQsSettings.LAUNCHER_URI,
+        CombinedQsSettings.LAUNCHER_ICONS);
     try {
-      Bundle setting = app.getContentResolver().call(CombinedQsSettings.LAUNCHER_URI, CombinedQsSettings.LAUNCHER_ICONS, null, null);
       setEnabled(setting != null && setting.getBoolean(CombinedQsSettings.LAUNCHER_ICONS));
       settingKnown = setting != null;
-    } catch (RuntimeException unavailable) {
+    } catch (RuntimeException | LinkageError unavailable) {
+      // The observer may run outside the protected onResume hook. Retry on the next resume.
       settingKnown = false;
-      setEnabled(false);
     }
   }
 

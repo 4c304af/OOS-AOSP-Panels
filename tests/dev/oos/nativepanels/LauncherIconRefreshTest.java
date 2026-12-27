@@ -153,6 +153,24 @@ public class LauncherIconRefreshTest {
     assertEquals(4, reloads);
   }
 
+  @Test public void frameworkChangesRefreshAndDisableIconsWithoutAProviderNotification() {
+    var remote = context.getSharedPreferences("test.remote", Context.MODE_PRIVATE);
+    String key = CombinedQsSettings.LAUNCHER_ICONS;
+    remote.edit().putBoolean(key, false).commit();
+    watcher.resume(HostPreferencesTest.framework(XposedInterface.PROP_CAP_REMOTE, () -> remote));
+    settle();
+    assertEquals(0, reloads);
+    remote.edit().putBoolean(key, true).commit();
+    settle();
+    assertEquals(1, reloads);
+    remote.edit().putBoolean(key, false).commit();
+    settle();
+    accent++;
+    watcher.onConfigurationChanged(context.getResources().getConfiguration());
+    settle();
+    assertEquals(1, reloads);
+  }
+
   @Test public void disabledOrStockSkipsWorkAndUnreadyLauncherCanRetry() {
     assertFalse(CombinedQsSettings.enabled(context, CombinedQsSettings.LAUNCHER_ICONS));
     watcher.onConfigurationChanged(context.getResources().getConfiguration());

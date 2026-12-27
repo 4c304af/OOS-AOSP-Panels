@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.util.Log;
+import io.github.libxposed.api.XposedInterface;
 
 /** The QS factory can run before Application.onCreate returns, including before first unlock. */
 final class SystemUiStartupSettings {
@@ -19,7 +20,9 @@ final class SystemUiStartupSettings {
     return host.createDeviceProtectedStorageContext().getSharedPreferences(CACHE, Context.MODE_PRIVATE);
   }
 
-  static Setting read(Context host, String key) {
+  static Setting read(XposedInterface framework, Context host, String key) {
+    Bundle remote = HostPreferences.snapshot(HostPreferences.open(framework), key);
+    if (remote != null) return remember(host, key, remote.getBoolean(key), "LSPosed");
     return read(host, key, () -> host.getContentResolver().call(CombinedQsSettings.URI, key, null, null));
   }
 
@@ -35,13 +38,17 @@ final class SystemUiStartupSettings {
       if (!saved.contains(key)) throw unavailable;
       return new Setting(saved.getBoolean(key, false), "SystemUI cache (" + unavailable + ")");
     }
+    return remember(host, key, enabled, "provider");
+  }
+
+  private static Setting remember(Context host, String key, boolean enabled, String source) {
     try {
       cache(host).edit().putBoolean(key, enabled).apply();
     } catch (RuntimeException failure) {
       // A storage problem must not invalidate a successful live read.
       Log.w(TAG, "Could not remember " + key, failure);
     }
-    return new Setting(enabled, "provider");
+    return new Setting(enabled, source);
   }
 
   static void include(Context app, Intent status) {

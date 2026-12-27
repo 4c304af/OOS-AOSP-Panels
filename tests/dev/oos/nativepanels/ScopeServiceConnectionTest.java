@@ -2,17 +2,22 @@ package dev.oos.nativepanels;
 
 import static org.junit.Assert.*;
 
+import android.os.Bundle;
 import android.os.IBinder;
+import android.os.Looper;
+import android.os.RemoteException;
 import io.github.libxposed.service.XposedService;
 import io.github.libxposed.service.XposedServiceHelper;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
+import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.junit.After;
-import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -26,14 +31,15 @@ import org.robolectric.shadows.ShadowLooper;
 @Config(sdk = 35)
 @LooperMode(LooperMode.Mode.PAUSED)
 public class ScopeServiceConnectionTest {
-  @Before public void resetBefore() throws Exception { resetHelper(); }
   @After public void resetAfter() throws Exception { resetHelper(); }
 
   @Test public void cachedFrameworkBindingReachesBothLateObserversWithoutReplacingHelperListener()
       throws Exception {
+    // Simulate delivery before Application.onCreate, which now registers the settings publisher.
+    resetHelper();
     Transport framework = new Transport(List.of());
     receive(framework);
-    ScopeServiceConnection connection = application().scopeService();
+    ScopeServiceConnection connection = new ScopeServiceConnection();
     Listener permission = new Listener();
     Listener bluetooth = new Listener();
 
@@ -49,6 +55,83 @@ public class ScopeServiceConnectionTest {
     framework.die();
     assertEquals(permission.bound, permission.died);
     assertEquals(bluetooth.bound, bluetooth.died);
+  }
+
+  @Test public void publisherMigratesExistingSwitchesAndFollowsEditsEvenAfterRebinding() throws Exception {
+    var app = application();
+    var local = CombinedQsSettings.settings(app);
+    local.edit().putBoolean(CombinedQsSettings.SCREENSHOT, true)
+        .putBoolean(CombinedQsSettings.HIDE_MIND_SPACE, true)
+        .putBoolean(CombinedQsSettings.ABOUT_PHONE, true)
+        .putString("private", "local only").commit();
+    Transport first = new Transport(List.of());
+    first.properties = XposedService.PROP_CAP_REMOTE;
+    first.values.put(CombinedQsSettings.QUERY, true);
+    receive(first);
+    ShadowLooper.idleMainLooper();
+    assertEquals(1, first.commits);
+    assertEquals("Remote settings: SYNCED", app.publisher().diagnostic());
+    assertEquals(Map.of(CombinedQsSettings.SCREENSHOT, true, CombinedQsSettings.HIDE_MIND_SPACE, true,
+        CombinedQsSettings.SHOW_DELETE, false, CombinedQsSettings.QUERY, false,
+        CombinedQsSettings.HOME_BATTERY, false, CombinedQsSettings.BLUETOOTH_DETAILS, false,
+        CombinedQsSettings.PERMISSION_DIALOG, false, CombinedQsSettings.LAUNCHER_ICONS, false), first.values);
+    assertTrue(CombinedQsSettings.setEnabled(app, CombinedQsSettings.SCREENSHOT, false));
+    assertEquals(false, first.values.get(CombinedQsSettings.SCREENSHOT));
+    assertEquals(2, first.commits);
+    first.die();
+    ShadowLooper.idleMainLooper();
+    assertEquals("Remote settings: DISCONNECTED", app.publisher().diagnostic());
+    assertTrue(CombinedQsSettings.setEnabled(app, CombinedQsSettings.LAUNCHER_ICONS, true));
+    assertEquals(2, first.commits);
+    Transport next = new Transport(List.of());
+    next.properties = XposedService.PROP_CAP_REMOTE;
+    receive(next);
+    ShadowLooper.idleMainLooper();
+    assertEquals(true, next.values.get(CombinedQsSettings.LAUNCHER_ICONS));
+    assertEquals(false, next.values.get(CombinedQsSettings.SCREENSHOT));
+    assertEquals(true, next.values.get(CombinedQsSettings.HIDE_MIND_SPACE));
+    assertEquals("local only", local.getString("private", null));
+  }
+
+  @Test public void failedIpcRetriesDespiteTheServiceLibraryUpdatingItsLocalCache() throws Exception {
+    Transport framework = new Transport(List.of());
+    framework.properties = XposedService.PROP_CAP_REMOTE;
+    framework.failWrite = true;
+    receive(framework);
+    ShadowLooper.idleMainLooper();
+    assertEquals(1, framework.commits);
+    assertTrue(framework.values.isEmpty());
+    assertEquals("Remote settings: FAILED", application().publisher().diagnostic());
+    framework.failWrite = false;
+    org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2));
+    assertEquals(2, framework.commits);
+    assertEquals(8, framework.values.size());
+    assertEquals("Remote settings: SYNCED", application().publisher().diagnostic());
+  }
+
+  @Test public void aFailedRetryStopsUntilTheAppReturnsOrASwitchChanges() throws Exception {
+    Transport framework = new Transport(List.of());
+    framework.properties = XposedService.PROP_CAP_REMOTE;
+    framework.failWrite = true;
+    receive(framework);
+    org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(1));
+    assertEquals(2, framework.commits);
+    framework.failWrite = false;
+    application().publisher().retryIfNeeded();
+    assertEquals(8, framework.values.size());
+    application().publisher().retryIfNeeded();
+    assertEquals(3, framework.commits);
+  }
+
+  @Test public void scopeOnlyFrameworkDoesNotReceivePreferenceRequests() throws Exception {
+    Transport framework = new Transport(List.of());
+    receive(framework);
+    ShadowLooper.idleMainLooper();
+    assertTrue(CombinedQsSettings.setEnabled(application(), CombinedQsSettings.QUERY, true));
+    assertTrue(CombinedQsSettings.enabled(application()));
+    assertEquals(0, framework.reads);
+    assertEquals(0, framework.commits);
+    assertEquals("Remote settings: UNSUPPORTED", application().publisher().diagnostic());
   }
 
   @Test public void futureBindingsFanOutAndOldBinderDeathDoesNotDisconnectItsReplacement()
@@ -145,6 +228,10 @@ public class ScopeServiceConnectionTest {
     final IBinder binder;
     Object service;
     int requests;
+    long properties;
+    int reads, commits;
+    boolean failWrite;
+    final HashMap<String, Object> values = new HashMap<>();
 
     Transport(List<String> packages) throws ClassNotFoundException {
       binder = (IBinder)Proxy.newProxyInstance(IBinder.class.getClassLoader(),
@@ -163,6 +250,23 @@ public class ScopeServiceConnectionTest {
       service = Proxy.newProxyInstance(remote.getClassLoader(),
           new Class<?>[]{remote}, (proxy, method, args) -> switch (method.getName()) {
             case "asBinder" -> binder;
+            case "getFrameworkProperties" -> properties;
+            case "requestRemotePreferences" -> {
+              assertEquals(CombinedQsSettings.REMOTE_GROUP, args[0]);
+              reads++;
+              Bundle result = new Bundle();
+              result.putSerializable("map", new HashMap<>(values));
+              yield result;
+            }
+            case "updateRemotePreferences" -> {
+              assertEquals(CombinedQsSettings.REMOTE_GROUP, args[0]);
+              commits++;
+              if (failWrite) throw new RemoteException("temporary failure");
+              Bundle update = (Bundle)args[1];
+              var changes = (Map<?, ?>)update.getSerializable("put");
+              changes.forEach((key, value) -> values.put((String)key, value));
+              yield null;
+            }
             case "getScope" -> packages;
             case "requestScope" -> { requests++; yield null; }
             case "hashCode" -> System.identityHashCode(proxy);

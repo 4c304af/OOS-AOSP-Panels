@@ -48,7 +48,7 @@ final class CombinedQs {
           }
           try {
             View window = (View) chain.getArg(1);
-            var setting = SystemUiStartupSettings.read(window.getContext(), CombinedQsSettings.QUERY);
+            var setting = SystemUiStartupSettings.read(runtime.module, window.getContext(), CombinedQsSettings.QUERY);
             settingSource = setting.source();
             if (setting.enabled()) {
               Object qs = stock.invokeSpecial(chain.getThisObject(), chain.getArg(0), window, false);

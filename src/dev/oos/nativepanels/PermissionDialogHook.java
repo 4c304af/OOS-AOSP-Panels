@@ -54,12 +54,12 @@ final class PermissionDialogHook {
         .setExceptionMode(XposedInterface.ExceptionMode.PROTECTIVE).intercept(c -> {
           Activity activity = (Activity)activityField.get(c.getThisObject());
           if (!activityType.isInstance(activity)) return c.proceed();
-          if (!PermissionDialogSettings.readEnabled(activity)) return c.proceed();
+          if (!PermissionDialogSettings.readEnabled(module, activity)) return c.proceed();
           Context presentation;
           try { presentation = resources.create(activity); }
           catch (RuntimeException | java.io.IOException failure) {
             warnOnce("resources", "Permission UI kept original resources", failure);
-            diagnostics.report(activity, "Grant UI: original\n" + failure);
+            reportLater(activity, "Grant UI: original\n" + failure);
             return c.proceed();
           }
           // The unmodified handler chooses its layout and binds the original result
@@ -74,11 +74,17 @@ final class PermissionDialogHook {
               warnOnce("background", "Permission dialog kept original background", failure);
             }
           }
-          diagnostics.report(activity, "Package: " + activity.getPackageName()
+          reportLater(activity, "Package: " + activity.getPackageName()
               + "\nGrant UI: " + (applied ? "native APK resources" : "original (inflater not reached)")
               + "\nDialog background: " + (background != null ? background : "unchanged"));
           return view;
         });
+  }
+
+  private void reportLater(Activity activity, String text) {
+    // An optional diagnostic write must never block the permission UI on a cold app provider.
+    Context app = activity.getApplicationContext();
+    java.util.concurrent.ForkJoinPool.commonPool().execute(() -> diagnostics.report(app, text));
   }
 
   private void warnOnce(String part, String message, Throwable failure) {

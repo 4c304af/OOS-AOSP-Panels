@@ -28,7 +28,7 @@ final class WirelessBluetoothDetailsHook {
           Context context = (Context)chain.getArg(0);
           if (context == null) return chain.proceed();
           Intent target = BluetoothDetailsIntents.fromWireless(context, original,
-              BluetoothDetailsSettings.readEnabled(context));
+              BluetoothDetailsSettings.readEnabled(module, context));
           return target == original ? chain.proceed() : chain.proceed(new Object[]{context, target});
         });
     module.deoptimize(launch);

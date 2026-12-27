@@ -185,6 +185,7 @@ public final class MainActivity extends AppCompatActivity {
 
   @Override protected void onStart() {
     super.onStart();
+    ((PanelApplication)getApplication()).publisher().retryIfNeeded();
     permissionScope.observe(permissionScopeObserver);
     bluetoothDetailsScope.observe(bluetoothScopeObserver);
     launcherScope.observe(launcherScopeObserver);
@@ -914,7 +915,8 @@ public final class MainActivity extends AppCompatActivity {
   }
 
   private String diagnosticReport() {
-    return report + ScreenshotSettingsProvider.diagnostic(this) + "\n\n" + PermissionDialogSettings.diagnostic(this);
+    return report + "\n" + ((PanelApplication)getApplication()).publisher().diagnostic()
+        + ScreenshotSettingsProvider.diagnostic(this) + "\n\n" + PermissionDialogSettings.diagnostic(this);
   }
 
   private void request(String command, String feature, boolean enabled) {

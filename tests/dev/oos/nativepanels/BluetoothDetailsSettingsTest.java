@@ -40,7 +40,7 @@ public class BluetoothDetailsSettingsTest {
 
   @Test public void startsDisabledAndSwitchWorksWithoutSystemUi() {
     assertFalse(CombinedQsSettings.enabled(context, CombinedQsSettings.BLUETOOTH_DETAILS));
-    assertFalse(BluetoothDetailsSettings.readEnabled(context));
+    assertFalse(BluetoothDetailsSettings.readEnabled(null, context));
     try (ActivityController<MainActivity> controller =
         Robolectric.buildActivity(MainActivity.class).setup().visible()) {
       MainActivity activity = controller.get();
@@ -49,7 +49,7 @@ public class BluetoothDetailsSettingsTest {
       assertFalse(details.isChecked());
       assertTrue(details.isEnabled());
       details.performClick();
-      assertTrue(BluetoothDetailsSettings.readEnabled(context));
+      assertTrue(BluetoothDetailsSettings.readEnabled(null, context));
       toggle(activity, "combined_qs").performClick();
       ShadowLooper.idleMainLooper(400, java.util.concurrent.TimeUnit.MILLISECONDS);
       assertTrue(details.isShown());
@@ -59,7 +59,7 @@ public class BluetoothDetailsSettingsTest {
       details = toggle(controller.get(), CombinedQsSettings.BLUETOOTH_DETAILS);
       assertTrue(details.isChecked());
       details.performClick();
-      assertFalse(BluetoothDetailsSettings.readEnabled(context));
+      assertFalse(BluetoothDetailsSettings.readEnabled(null, context));
       for (Intent intent : Shadows.shadowOf(activity.getApplication()).getBroadcastIntents())
         assertNotEquals(CombinedQsSettings.BLUETOOTH_DETAILS, intent.getStringExtra("feature"));
     }
@@ -108,7 +108,7 @@ public class BluetoothDetailsSettingsTest {
     ShadowBinder.setCallingUid(OTHER_UID);
     assertThrows(SecurityException.class,
         () -> provider.call(BluetoothDetailsSettings.QUERY, null, null));
-    assertFalse(BluetoothDetailsSettings.readEnabled(context));
+    assertFalse(BluetoothDetailsSettings.readEnabled(null, context));
     assertTrue(CombinedQsSettings.enabled(context, CombinedQsSettings.BLUETOOTH_DETAILS));
   }
 
