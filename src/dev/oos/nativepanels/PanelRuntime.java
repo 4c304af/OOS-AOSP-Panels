@@ -567,7 +567,7 @@ final class PanelRuntime {
         + "Notification footer: " + notificationFooter.report() + "\n"
         + (combinedQs.status == R.string.combined_selected ? combinedQs.expansion.report()
             + combinedQs.layout.report() + "\n" + combinedQs.editor.report() + "\n" : "")
-        + homeBattery.report() + "\n" + recordingUi.report() + "\n"
+        + res.getString(R.string.home_battery) + ": " + homeBattery.report() + "\n" + recordingUi.report() + "\n"
         + (combinedQs.error == null ? "" : combinedQs.error + "\n")
         + res.getString(R.string.last_result, last.format(res)) + "\n\n" + log;
   }

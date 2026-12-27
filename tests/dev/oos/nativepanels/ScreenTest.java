@@ -5,6 +5,7 @@ import static org.junit.Assert.*;
 import android.content.DialogInterface;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.text.LineBreakConfig;
 import android.text.Layout;
@@ -30,8 +31,10 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
+import org.robolectric.shadows.ShadowChoreographer;
 import org.robolectric.shadows.ShadowDialog;
 import org.robolectric.shadows.ShadowLooper;
+import org.robolectric.util.ReflectionHelpers;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 35, qualifiers = "zh-rTW-w411dp-h891dp-xhdpi")
@@ -39,12 +42,95 @@ import org.robolectric.shadows.ShadowLooper;
 public class ScreenTest {
   @Test @Config(qualifiers = "ja-rJP-w411dp-h891dp-xhdpi")
   public void shapePickerShowsTwoRowsWithFourChoices() throws Exception {
-    checkShapePicker("shape", LauncherIconShape.CIRCLE);
+    checkShapePicker("shape", LauncherIconShape.GHOSTISH);
   }
 
   @Test @Config(qualifiers = "ja-rJP-w360dp-h800dp-night-xhdpi")
   public void shapePickerFitsNarrowDarkScreen() throws Exception {
-    checkShapePicker("shape-dark", LauncherIconShape.COOKIE_7);
+    checkShapePicker("shape-dark", LauncherIconShape.COOKIE_4);
+  }
+
+  private static Bitmap drawShape(View tile) {
+    Bitmap image = Bitmap.createBitmap(tile.getWidth(), tile.getHeight(), Bitmap.Config.ARGB_8888);
+    tile.draw(new Canvas(image));
+    return image;
+  }
+
+  @Test public void shapePickerOutlinesFollowTheConcaveEdges() {
+    try (var screen = Robolectric.buildActivity(MainActivity.class).setup().visible()) {
+      screen.get().getWindow().getDecorView().findViewWithTag(CombinedQsSettings.LAUNCHER_SHAPE).performClick();
+      ShadowLooper.idleMainLooper();
+      View decor = ShadowDialog.getLatestDialog().getWindow().getDecorView();
+      for (LauncherIconShape shape : LauncherIconShape.values()) {
+        if (shape == LauncherIconShape.SYSTEM) continue;
+        View tile = decor.findViewWithTag(shape);
+        tile.performClick();
+        ShadowLooper.idleMainLooper(650, java.util.concurrent.TimeUnit.MILLISECONDS);
+        Bitmap image = drawShape(tile);
+        int x = image.getWidth() / 2, y = image.getHeight() / 2;
+        // The four-petal top and ghost bottom both curve inward along this axis.
+        for (int direction : new int[]{-1, 1}) {
+          int end = 0;
+          while (end < y && Color.alpha(image.getPixel(x, y + direction * end)) >= 128) end++;
+          int start = end;
+          while (start < y && Color.alpha(image.getPixel(x, y + direction * start)) < 128) start++;
+          assertTrue(shape.name(), start < y);
+          assertEquals(shape.name(), 4 * tile.getResources().getDisplayMetrics().density, start - end, 1f);
+        }
+      }
+    }
+  }
+
+  private static int ringAlpha(View tile) {
+    Bitmap image = drawShape(tile);
+    return Color.alpha(image.getPixel(tile.getWidth() / 2, Math.round(tile.getHeight() * 5.5f / 56f)));
+  }
+
+  private static void advanceFrames(int count) {
+    for (int i = 0; i < count; i++) {
+      ShadowLooper.idleMainLooper(10, java.util.concurrent.TimeUnit.MILLISECONDS);
+    }
+  }
+
+  @Test public void shapePickerCrossfadesAndReboundsEvenWhenSelectionIsReversed() {
+    // Robolectric replaces the Choreographer between tests. AndroidX caches the old one.
+    ThreadLocal<?> handlers = ReflectionHelpers.getStaticField(
+        androidx.dynamicanimation.animation.AnimationHandler.class, "sAnimatorHandler");
+    handlers.remove();
+    boolean wasPaused = ShadowChoreographer.isPaused();
+    java.time.Duration frameDelay = ShadowChoreographer.getFrameDelay();
+    try (var screen = Robolectric.buildActivity(MainActivity.class).setup().visible()) {
+      LauncherIconShape.CIRCLE.save(screen.get());
+      screen.get().getWindow().getDecorView().findViewWithTag(CombinedQsSettings.LAUNCHER_SHAPE).performClick();
+      ShadowLooper.idleMainLooper();
+      View decor = ShadowDialog.getLatestDialog().getWindow().getDecorView();
+      View from = decor.findViewWithTag(LauncherIconShape.CIRCLE);
+      View to = decor.findViewWithTag(LauncherIconShape.ROUNDED_SQUARE);
+      assertEquals(255, ringAlpha(from));
+      assertEquals(0, ringAlpha(to));
+      // Step through vsyncs explicitly so idle() doesn't consume the entire spring.
+      ShadowChoreographer.setPaused(true);
+      ShadowChoreographer.setFrameDelay(java.time.Duration.ofMillis(10));
+      to.performClick();
+      advanceFrames(5);
+      assertTrue("scale=" + to.getScaleX() + " alpha=" + ringAlpha(to), to.getScaleX() > 1f);
+      assertEquals(to.getScaleX(), to.getScaleY(), 0f);
+      advanceFrames(7);
+      int oldAlpha = ringAlpha(from), newAlpha = ringAlpha(to);
+      assertTrue(oldAlpha > 0 && oldAlpha < 255);
+      assertEquals(255, oldAlpha + newAlpha, 2);
+      from.performClick();
+      assertEquals(oldAlpha, ringAlpha(from));
+      advanceFrames(80);
+      assertEquals(255, ringAlpha(from));
+      assertEquals(0, ringAlpha(to));
+      assertEquals(1f, from.getScaleX(), 0f);
+      assertEquals(1f, to.getScaleY(), 0f);
+    } finally {
+      handlers.remove();
+      ShadowChoreographer.setFrameDelay(frameDelay);
+      ShadowChoreographer.setPaused(wasPaused);
+    }
   }
 
   private void checkShapePicker(String name, LauncherIconShape selection) throws Exception {
@@ -58,7 +144,7 @@ public class ScreenTest {
       View first = decor.findViewWithTag(LauncherIconShape.CIRCLE);
       int width = first.getWidth();
       decor.findViewWithTag(selection).performClick();
-      ShadowLooper.idleMainLooper();
+      ShadowLooper.idleMainLooper(600, java.util.concurrent.TimeUnit.MILLISECONDS);
       captureLayout(decor, name + "-selected.png");
       assertEquals(width, first.getWidth());
       assertNotNull(findText(decor, "形状"));
@@ -150,24 +236,24 @@ public class ScreenTest {
   @Test
   @Config(qualifiers = "en-rUS-w360dp-h800dp-xhdpi")
   public void englishHomeAndDiagnostics() throws Exception {
-    checkLanguage("Shirasagi · OPlus AOSP Panels", "Keyboard picker", "Diagnostics", "Restart System UI?", "en");
+    checkLanguage("Shirasagi · OPlus AOSP Panels", "AOSP keyboard picker", "Diagnostics", "Restart System UI?", "en");
   }
 
   @Test
   @Config(qualifiers = "ja-rJP-w360dp-h800dp-xhdpi")
   public void japaneseHomeAndDiagnostics() throws Exception {
-    checkLanguage("しらさぎ・OPlus AOSP パネル", "入力方法の選択", "診断ログ", "システム UI を再起動しますか？", "ja");
+    checkLanguage("しらさぎ・OPlus AOSP パネル", "AOSP 入力方法の選択", "診断ログ", "システム UI を再起動しますか？", "ja");
   }
 
   @Test
   @Config(qualifiers = "zh-rCN-w360dp-h800dp-xhdpi")
   public void simplifiedChineseHomeAndDiagnostics() throws Exception {
-    checkLanguage("Shirasagi・欧加原生面板", "输入法菜单", "诊断日志", "重启系统界面？", "zh-CN");
+    checkLanguage("Shirasagi・欧加原生面板", "原生输入法菜单", "诊断日志", "重启系统界面？", "zh-CN");
   }
 
   @Test
   public void traditionalChineseHomeAndDiagnostics() throws Exception {
-    checkLanguage("Shirasagi・歐加原生面板", "輸入法選單", "診斷記錄", "重啟系統介面？", "zh-TW");
+    checkLanguage("Shirasagi・歐加 AOSP 面板", "AOSP 輸入法選單", "診斷記錄", "重啟系統介面？", "zh-TW");
   }
 
   @Test
@@ -681,8 +767,8 @@ public class ScreenTest {
       assertNotNull(findText(decor, "勿擾模式"));
       assertNotNull(findText(decor, "手電筒亮度"));
       assertNotNull(findText(decor, "隱私指示器"));
-      assertNotNull(findText(decor, "輸入法選單"));
-      assertEquals("輸入法選單 · 開啟選單", decor.findViewWithTag("preview_ime").getContentDescription());
+      assertNotNull(findText(decor, "AOSP 輸入法選單"));
+      assertEquals("AOSP 輸入法選單 · 開啟選單", decor.findViewWithTag("preview_ime").getContentDescription());
       assertNotNull(findText(decor, "長按通知管理通知頻道"));
       assertNull(findText(decor, "OOS  /  ANDROID"));
       View restart = decor.findViewWithTag("restart_ui");

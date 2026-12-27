@@ -348,8 +348,7 @@ public final class MainActivity extends AppCompatActivity {
     feature(quick, "combined_qs", R.string.combined_qs, R.string.combined_desc, R.drawable.ic_combined_qs,
         new Option(Protocol.QS_CLOCK_SECONDS, R.string.qs_clock_seconds, R.drawable.ic_clock));
     featureNames.put(Protocol.FOOTER, R.string.notification_footer);
-    feature(quick, CombinedQsSettings.HOME_BATTERY, R.string.home_battery, R.string.home_battery_desc,
-        R.drawable.ic_battery);
+    feature(quick, CombinedQsSettings.HOME_BATTERY, R.string.home_battery, 0, R.drawable.ic_battery);
 
     // Keep the heading and the preview hint inside the animated container.
     LinearLayout oosGroup = column();
@@ -372,20 +371,17 @@ public final class MainActivity extends AppCompatActivity {
         R.drawable.ic_notification_pill);
 
     LinearLayout previews = section(page, R.string.section_previews);
-    feature(previews, Protocol.CLIPBOARD, R.string.clipboard_overlay, R.string.clipboard_overlay_desc,
-        R.drawable.ic_copy);
-    feature(previews, CombinedQsSettings.SCREENSHOT, R.string.screenshot_preview, R.string.screenshot_desc,
-        R.drawable.ic_screenshot,
+    feature(previews, Protocol.CLIPBOARD, R.string.clipboard_overlay, 0, R.drawable.ic_copy);
+    feature(previews, CombinedQsSettings.SCREENSHOT, R.string.screenshot_preview, 0, R.drawable.ic_screenshot,
         new Option(CombinedQsSettings.HIDE_MIND_SPACE, R.string.screenshot_hide_mind_space, R.drawable.ic_bookmark_add),
         new Option(CombinedQsSettings.SHOW_DELETE, R.string.screenshot_show_delete, R.drawable.ic_screenshot_delete));
     feature(previews, Protocol.CLIPBOARD_TOAST, R.string.clipboard_sync_toast, 0, R.drawable.ic_dnd);
 
     LinearLayout system = section(page, R.string.section_system);
-    feature(system, CombinedQsSettings.PERMISSION_DIALOG, R.string.permission_dialogs,
-        R.string.permission_dialogs_desc, R.drawable.ic_privacy);
+    feature(system, CombinedQsSettings.PERMISSION_DIALOG, R.string.permission_dialogs, 0, R.drawable.ic_privacy);
     feature(system, CombinedQsSettings.BLUETOOTH_DETAILS, R.string.bluetooth_details,
         R.string.bluetooth_details_desc, R.drawable.ic_bluetooth);
-    feature(system, "ime", R.string.ime, R.string.ime_desc, R.drawable.ic_keyboard);
+    feature(system, "ime", R.string.ime, 0, R.drawable.ic_keyboard);
     feature(system, CombinedQsSettings.LAUNCHER_ICONS, R.string.launcher_icons,
         R.string.launcher_icons_desc, R.drawable.ic_refresh);
 

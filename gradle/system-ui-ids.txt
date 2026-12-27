@@ -38,6 +38,7 @@ dev.oos.nativepanels:string/graph_pending = 0x7f0f007d
 dev.oos.nativepanels:string/graph_read_error = 0x7f0f007e
 dev.oos.nativepanels:string/graph_ready = 0x7f0f007f
 dev.oos.nativepanels:string/haptic_error = 0x7f0f0080
+dev.oos.nativepanels:string/home_battery = 0x7f0f0081
 dev.oos.nativepanels:string/hook_state = 0x7f0f0085
 dev.oos.nativepanels:string/ime = 0x7f0f0087
 dev.oos.nativepanels:string/ime_off = 0x7f0f0089

@@ -25,17 +25,17 @@ public class PanelLanguagesTest {
   }
 
   @Test public void respectsListOrderIncludingExplicitEnglish() {
-    expect("", "fr-FR,ja-JP,en-US", "ja-JP", "入力方法の選択");
-    expect("", "fr-FR,de-DE,zh-TW,ja-JP,en-US", "zh-TW", "輸入法選單");
-    expect("", "fr-FR,en-GB,zh-TW", "en-GB", "Keyboard picker");
+    expect("", "fr-FR,ja-JP,en-US", "ja-JP", "AOSP 入力方法の選択");
+    expect("", "fr-FR,de-DE,zh-TW,ja-JP,en-US", "zh-TW", "AOSP 輸入法選單");
+    expect("", "fr-FR,en-GB,zh-TW", "en-GB", "AOSP keyboard picker");
   }
 
   @Test public void chineseScriptAndRegionVariants() {
-    expect("", "ko-KR,zh-HK,zh-CN", "zh-HK", "輸入法選單");
-    expect("", "ko-KR,zh-MO", "zh-MO", "輸入法選單");
-    expect("", "fr-FR,zh-SG", "zh-SG", "输入法菜单");
-    expect("", "zh-Hant-CN,ja", "zh-Hant-CN", "輸入法選單");
-    expect("", "zh-Hans-TW,ja", "zh-Hans-TW", "输入法菜单");
+    expect("", "ko-KR,zh-HK,zh-CN", "zh-HK", "AOSP 輸入法選單");
+    expect("", "ko-KR,zh-MO", "zh-MO", "AOSP 輸入法選單");
+    expect("", "fr-FR,zh-SG", "zh-SG", "原生输入法菜单");
+    expect("", "zh-Hant-CN,ja", "zh-Hant-CN", "AOSP 輸入法選單");
+    expect("", "zh-Hans-TW,ja", "zh-Hans-TW", "原生输入法菜单");
   }
 
   @Test public void orderedSystemLocalesReachActivityResources() {
@@ -46,7 +46,7 @@ public class PanelLanguagesTest {
     ordered.setLocales(LocaleList.forLanguageTags("fr-FR,ja-JP,en-US"));
     resources.updateConfiguration(ordered, resources.getDisplayMetrics());
     try (ActivityController<MainActivity> ui = Robolectric.buildActivity(MainActivity.class).setup()) {
-      assertEquals("入力方法の選択", ui.get().getString(R.string.ime));
+      assertEquals("AOSP 入力方法の選択", ui.get().getString(R.string.ime));
       LocaleManager manager = app.getSystemService(LocaleManager.class);
       manager.setApplicationLocales(LocaleList.forLanguageTags("en"));
       assertEquals("en", PanelLanguages.forApp(app).get(0).getLanguage());
@@ -59,14 +59,14 @@ public class PanelLanguagesTest {
   }
 
   @Test public void appPreferenceWinsAndClearingRestoresSystemOrder() {
-    expect("en", "fr,zh-TW,ja", "en", "Keyboard picker");
-    expect("zh-Hans", "ja,zh-TW", "zh-Hans", "输入法菜单");
-    expect("", "fr,zh-TW,ja", "zh-TW", "輸入法選單");
+    expect("en", "fr,zh-TW,ja", "en", "AOSP keyboard picker");
+    expect("zh-Hans", "ja,zh-TW", "zh-Hans", "原生输入法菜单");
+    expect("", "fr,zh-TW,ja", "zh-TW", "AOSP 輸入法選單");
   }
 
   @Test public void fallbackWhenNoLanguageMatches() {
-    expect("", "fr,de,ko", "en", "Keyboard picker");
-    expect("", "", "en", "Keyboard picker");
+    expect("", "fr,de,ko", "en", "AOSP keyboard picker");
+    expect("", "", "en", "AOSP keyboard picker");
   }
 
   @Test public void settingsLanguageListContainsAllFourTranslations() throws Exception {
@@ -81,12 +81,26 @@ public class PanelLanguagesTest {
     assertEquals(java.util.Set.of("en", "ja", "zh-Hans", "zh-Hant"), tags);
   }
 
+  @Test public void panelNamesUseTheSameTermAsTheirLocalizedAppName() {
+    for (String tag : new String[]{"en", "ja", "zh-Hans", "zh-Hant"}) {
+      Context localized = PanelLanguages.withLocales(app, LocaleList.forLanguageTags(tag));
+      String term = tag.equals("zh-Hans") ? "原生" : "AOSP";
+      for (int id : new int[]{R.string.app_name, R.string.combined_qs, R.string.combined_desc,
+          R.string.home_battery, R.string.clipboard_overlay, R.string.screenshot_preview,
+          R.string.ime, R.string.permission_dialogs, R.string.bluetooth_details,
+          R.string.notification_footer, R.string.native_recording_unavailable, R.string.users_opened}) {
+        String text = localized.getString(id);
+        assertTrue(tag + " " + text, text.contains(term));
+      }
+    }
+  }
+
   @Test public void nativePerAppPreferenceChangesTheLaunchedActivity() {
     LocaleManager manager = app.getSystemService(LocaleManager.class);
     LocaleList previous = manager.getApplicationLocales();
     try {
-      for (String[] pair : new String[][]{{"ja","入力方法の選択"},{"zh-Hant","輸入法選單"},
-          {"en","Keyboard picker"},{"zh-Hans","输入法菜单"}}) {
+      for (String[] pair : new String[][]{{"ja","AOSP 入力方法の選択"},{"zh-Hant","AOSP 輸入法選單"},
+          {"en","AOSP keyboard picker"},{"zh-Hans","原生输入法菜单"}}) {
         manager.setApplicationLocales(LocaleList.forLanguageTags(pair[0]));
         try (ActivityController<MainActivity> ui = Robolectric.buildActivity(MainActivity.class).setup()) {
           assertEquals(pair[1], ui.get().getString(R.string.ime));

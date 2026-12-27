@@ -33,7 +33,7 @@ final class HomeBatteryHook {
   HomeBatteryHook(PanelRuntime runtime) { this.runtime = runtime; }
 
   String report() {
-    return "AOSP status bar battery: enabled=" + enabled + " home=" + status + " keyguard=" + keyguardStatus
+    return "enabled=" + enabled + " home=" + status + " keyguard=" + keyguardStatus
         + " setting=" + settingSource
         + "\nbattery spacing: home=" + (homeMeter == null ? "unbound" : homeMeter.spacingReport())
         + " keyguard=" + (lockMeter == null ? "unbound" : lockMeter.spacingReport());
