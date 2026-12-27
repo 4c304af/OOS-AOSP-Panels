@@ -670,7 +670,7 @@ public class ScreenTest {
           {"notification_cards", "channels", Protocol.LOCK_OVERFLOW, Protocol.LOCK_CAPSULE_COLORS},
           {Protocol.CLIPBOARD, CombinedQsSettings.SCREENSHOT, Protocol.CLIPBOARD_TOAST},
           {CombinedQsSettings.PERMISSION_DIALOG, CombinedQsSettings.BLUETOOTH_DETAILS, "ime",
-              CombinedQsSettings.LAUNCHER_ICONS, CombinedQsSettings.LAUNCHER_SHAPE}
+              CombinedQsSettings.LAUNCHER_ICONS}
       };
       int[] position = new int[2];
       int previous = -1;
@@ -679,9 +679,8 @@ public class ScreenTest {
         assertEquals(group.length, list.getChildCount());
         for (int i = 0; i < group.length; i++) {
           String key = group[i];
-          View control = root.findViewWithTag(key);
-          if (CombinedQsSettings.LAUNCHER_SHAPE.equals(key)) assertTrue(control.isClickable());
-          else assertSwitchLabel((MaterialSwitch)control);
+          MaterialSwitch control = root.findViewWithTag(key);
+          assertSwitchLabel(control);
           MaterialCardView card = itemFor(control);
           assertSame(key, card, list.getChildAt(i));
           card.getLocationInWindow(position);
@@ -697,12 +696,23 @@ public class ScreenTest {
             assertTrue(card.findViewWithTag("preview_" + key).isClickable());
         }
       }
+      MaterialSwitch palette = root.findViewWithTag(CombinedQsSettings.LAUNCHER_ICONS);
+      View shape = root.findViewWithTag(CombinedQsSettings.LAUNCHER_SHAPE);
+      assertFalse(palette.isChecked());
+      assertTrue(shape.isShown() && shape.isClickable());
+      MaterialCardView launcher = itemFor(palette);
+      assertSame(launcher, itemFor(shape));
+      assertSame(launcher, itemFor(root.findViewWithTag("launcher_scope_status")));
+      assertSame(launcher, itemFor(root.findViewWithTag("launcher_scope_retry")));
       View about = findText(root, activity.getString(R.string.section_about));
       about.getLocationInWindow(position);
       assertTrue(previous < position[1]);
-      root.findViewWithTag("combined_qs").performClick();
+      MaterialSwitch qs = root.findViewWithTag("combined_qs");
+      var offIcon = qs.getThumbIconDrawable().getCurrent();
+      qs.performClick();
       root.findViewWithTag(CombinedQsSettings.SCREENSHOT).performClick();
       ShadowLooper.idleMainLooper(400, java.util.concurrent.TimeUnit.MILLISECONDS);
+      assertNotSame(offIcon, qs.getThumbIconDrawable().getCurrent());
       for (String[] group : new String[][]{
           {"combined_qs", Protocol.QS_CLOCK_SECONDS},
           {CombinedQsSettings.SCREENSHOT, CombinedQsSettings.HIDE_MIND_SPACE, CombinedQsSettings.SHOW_DELETE}}) {
@@ -736,6 +746,7 @@ public class ScreenTest {
   }
 
   private void assertSwitchLabel(MaterialSwitch toggle) {
+    assertNotNull(toggle.getThumbIconDrawable());
     assertTrue(android.text.TextUtils.isEmpty(toggle.getText()));
     assertFalse(android.text.TextUtils.isEmpty(toggle.getContentDescription()));
   }

@@ -1,0 +1,4 @@
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_checked="true" android:drawable="@drawable/m3_ic_check_24px" />
+    <item android:drawable="@drawable/mtrl_close_24px" />
+</selector>

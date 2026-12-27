@@ -389,10 +389,6 @@ public final class MainActivity extends AppCompatActivity {
     feature(system, "ime", R.string.ime, R.string.ime_desc, R.drawable.ic_keyboard);
     feature(system, CombinedQsSettings.LAUNCHER_ICONS, R.string.launcher_icons,
         R.string.launcher_icons_desc, R.drawable.ic_refresh);
-    addLauncherShape(system);
-    featureNames.put(CombinedQsSettings.LAUNCHER_SHAPE, R.string.launcher_shape);
-    // The palette and shape are independent, but both use the same launcher process.
-    addScopeControls(page, "launcher");
 
     LinearLayout about = section(page, R.string.section_about);
     aboutAction(about, R.string.settings_backup, R.drawable.ic_copy, v -> showBackup());
@@ -497,6 +493,8 @@ public final class MainActivity extends AppCompatActivity {
     LinearLayout body = column();
     addFeatureRow(body, key, titleId, description, iconRes, false);
     if (Protocol.LOCK_OVERFLOW.equals(key)) addNotificationTest(body);
+    // Shape and palette share the launcher restart action, but either can be used alone.
+    if (CombinedQsSettings.LAUNCHER_ICONS.equals(key)) addLauncherShape(body);
     if (options.length > 0) {
       LinearLayout children = column();
       body.addView(children, new LinearLayout.LayoutParams(-1, -2));
@@ -508,6 +506,7 @@ public final class MainActivity extends AppCompatActivity {
       case CombinedQsSettings.PERMISSION_DIALOG -> "permission";
       case CombinedQsSettings.BLUETOOTH_DETAILS -> "bluetooth";
       case CombinedQsSettings.SCREENSHOT -> "screenshot";
+      case CombinedQsSettings.LAUNCHER_ICONS -> "launcher";
       default -> null;
     };
     if (scope != null) addScopeControls(body, scope);
@@ -551,6 +550,7 @@ public final class MainActivity extends AppCompatActivity {
     line.addView(labelArea, new LinearLayout.LayoutParams(0, -2, 1));
 
     MaterialSwitch toggle = new MaterialSwitch(this);
+    toggle.setThumbIconResource(R.drawable.settings_switch_icon);
     toggle.setTag(key);
     toggle.setOnCheckedChangeListener((button, checked) -> changeSetting(key, checked));
     settings.add(new SettingRow(key, toggle, preview ? null : line, dependent ? labelArea : null));
@@ -584,7 +584,8 @@ public final class MainActivity extends AppCompatActivity {
     body.addView(line);
   }
 
-  private void addLauncherShape(LinearLayout list) {
+  private void addLauncherShape(LinearLayout body) {
+    featureNames.put(CombinedQsSettings.LAUNCHER_SHAPE, R.string.launcher_shape);
     String[] labels = getResources().getStringArray(R.array.launcher_shapes);
     LinearLayout line = row();
     line.setTag(CombinedQsSettings.LAUNCHER_SHAPE);
@@ -634,7 +635,7 @@ public final class MainActivity extends AppCompatActivity {
           .setNegativeButton(android.R.string.cancel, null).show();
     });
     ripple(line);
-    addItem(list, line);
+    body.addView(line);
   }
 
   private Drawable shapePreview(LauncherIconShape shape) {
@@ -701,7 +702,7 @@ public final class MainActivity extends AppCompatActivity {
     MaterialTextView status = supportingText("");
     status.setTag(tag + "_scope_status");
     status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-    status.setPadding(dp(16), "launcher".equals(tag) ? dp(8) : 0, dp(16), dp(10));
+    status.setPadding(dp(16), 0, dp(16), dp(10));
     body.addView(status);
     MaterialButton retry = secondaryAction(body, tag + "_scope_retry");
     if ("permission".equals(tag)) {
