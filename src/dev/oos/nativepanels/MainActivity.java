@@ -68,7 +68,8 @@ public final class MainActivity extends AppCompatActivity {
   private String report;
   private OnBackPressedCallback back;
   private MaterialButton restartButton;
-  private ImageView stateIcon;
+  private MaterialCardView stateCard;
+  private ImageView stateIcon, stateArrow;
   private boolean appliedQs, appliedBattery, revisionChanged, restartRequired;
   private UpdateCheckDialog.Check updates;
   private boolean showIntro;
@@ -300,8 +301,7 @@ public final class MainActivity extends AppCompatActivity {
       top.addView(action, params);
     }
     page.addView(top);
-    MaterialCardView state =
-        card(color(com.google.android.material.R.attr.colorSecondaryContainer), 28);
+    stateCard = card(color(com.google.android.material.R.attr.colorSecondaryContainer), 28);
     LinearLayout stateRow = row();
     stateRow.setMinimumHeight(dp(60));
     stateRow.setPadding(dp(16), dp(12), dp(16), dp(12));
@@ -317,24 +317,22 @@ public final class MainActivity extends AppCompatActivity {
     stateDetail = label(getString(R.string.loading), 12, false);
     wrapText(stateDetail);
     stateDetail.setPadding(0, dp(4), 0, 0);
-    stateTitle.setTextColor(stateColor);
-    stateDetail.setTextColor(stateColor);
     texts.addView(stateTitle);
     texts.addView(stateDetail);
     stateRow.addView(texts, new LinearLayout.LayoutParams(0, -2, 1));
-    stateRow.addView(
-        icon(R.drawable.ic_arrow, stateColor), new LinearLayout.LayoutParams(dp(20), dp(20)));
-    state.addView(stateRow);
-    state.setTag("system_ui_status_card");
-    state.setClickable(true);
-    state.setOnClickListener(
+    stateArrow = icon(R.drawable.ic_arrow, stateColor);
+    stateRow.addView(stateArrow, new LinearLayout.LayoutParams(dp(20), dp(20)));
+    stateCard.addView(stateRow);
+    stateCard.setTag("system_ui_status_card");
+    stateCard.setClickable(true);
+    stateCard.setOnClickListener(
         v -> {
           if (restartRequired) confirmRestart();
           else if (connected) showDiagnostics();
           else showSetup();
         });
-    margin(state, 4, 0);
-    page.addView(state);
+    margin(stateCard, 4, 0);
+    page.addView(stateCard);
     LinearLayout quick = section(page, R.string.section_quick);
     feature(quick, "combined_qs", R.string.combined_qs, R.string.combined_desc, R.drawable.ic_combined_qs);
     feature(quick, Protocol.QS_CLOCK_SECONDS, R.string.qs_clock_seconds, 0, R.drawable.ic_clock);
@@ -918,6 +916,16 @@ public final class MainActivity extends AppCompatActivity {
     restartButton.setTooltipText(action);
     restartRequired = revisionChanged || appliedQs != CombinedQsSettings.enabled(this)
         || appliedBattery != CombinedQsSettings.enabled(this, CombinedQsSettings.HOME_BATTERY);
+    boolean highlight = restartRequired && !restarting;
+    stateCard.setCardBackgroundColor(color(highlight ? androidx.appcompat.R.attr.colorPrimary
+        : com.google.android.material.R.attr.colorSecondaryContainer));
+    int foreground = color(highlight ? com.google.android.material.R.attr.colorOnPrimary
+        : com.google.android.material.R.attr.colorOnSecondaryContainer);
+    stateTitle.setTextColor(foreground);
+    stateDetail.setTextColor(foreground);
+    ColorStateList tint = ColorStateList.valueOf(foreground);
+    stateIcon.setImageTintList(tint);
+    stateArrow.setImageTintList(tint);
     stateIcon.setImageResource(restartRequired ? R.drawable.ic_refresh : R.drawable.ic_link);
     int status = restarting ? R.string.root_pending : restartRequired ? R.string.restart_required
         : ready ? R.string.connected : connected ? R.string.preparing : R.string.offline;

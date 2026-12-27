@@ -2,10 +2,13 @@ package dev.oos.nativepanels;
 
 import android.content.Context;
 import android.content.res.Resources;
+import android.content.res.XmlResourceParser;
 import android.graphics.Rect;
 import android.graphics.drawable.Animatable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.DrawableWrapper;
+import java.io.IOException;
+import org.xmlpull.v1.XmlPullParserException;
 
 /** Render the static SystemUI recorder artwork at the same optical size in either tile slot. */
 final class RecordingTileIcon extends DrawableWrapper {
@@ -21,14 +24,26 @@ final class RecordingTileIcon extends DrawableWrapper {
   static Drawable load(Context context, String resource) {
     Resources res = context.getResources();
     int id = res.getIdentifier(resource, "drawable", Protocol.TARGET);
-    if (id == 0 && CAMERA.equals(resource))
-      id = res.getIdentifier("status_bar_qs_screenrecord_full_record", "drawable", Protocol.TARGET);
+    if (CAMERA.equals(resource)) {
+      // Use the OEM vector itself. A themed QS drawable can already have
+      // been replaced with the animated AOSP recorder before we receive it.
+      if (id != 0) {
+        try (XmlResourceParser xml = res.getXml(id)) {
+          Drawable camera = Drawable.createFromXml(res, xml, null);
+          if (!(camera instanceof Animatable)) return camera;
+        } catch (Resources.NotFoundException | IOException | XmlPullParserException unavailable) {
+          // Some builds supply a bitmap instead of the vector.
+        }
+      } else {
+        id = res.getIdentifier("status_bar_qs_screenrecord_full_record", "drawable", Protocol.TARGET);
+      }
+    }
     Drawable glyph = null;
     if (id != 0) {
       try { glyph = context.getDrawable(id); }
       catch (Resources.NotFoundException unavailable) { /* Use the fallback below. */ }
     }
-    if (!DOT.equals(resource)) return glyph;
+    if (!DOT.equals(resource)) return glyph instanceof Animatable ? null : glyph;
     float density = res.getDisplayMetrics().density;
     if (glyph != null && !(glyph instanceof Animatable))
       return new RecordingTileIcon(glyph, 36, density);

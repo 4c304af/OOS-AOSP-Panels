@@ -2,6 +2,9 @@ package dev.oos.nativepanels;
 
 import static org.junit.Assert.*;
 
+import android.content.Context;
+import android.content.ContextWrapper;
+import android.content.res.Resources;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.ColorFilter;
@@ -26,6 +29,61 @@ import org.robolectric.annotation.Config;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 35)
 public class CombinedEditorTilesTest {
+  public static class Icon {
+    private final String description;
+    Icon(String description) { this.description = description; }
+    public String getContentDescription() { return description; }
+    public static final class Loaded extends Icon {
+      final Drawable drawable;
+      public Loaded(Drawable drawable, String description) {
+        super(description);
+        this.drawable = drawable;
+      }
+    }
+  }
+
+  public static final class Preview {
+    private final Spec spec;
+    private final Icon icon;
+    Preview(String spec, Icon icon) { this.spec = new Spec(spec); this.icon = icon; }
+    public Spec getTileSpec() { return spec; }
+    public Icon getIcon() { return icon; }
+  }
+
+  @Test public void recorderPreviewReplacesTheStoredIconWithoutAnAttachedShadeOrQuery() throws Exception {
+    Context app = RuntimeEnvironment.getApplication();
+    Resources base = app.getResources();
+    Resources systemUi = new Resources(base.getAssets(), base.getDisplayMetrics(), base.getConfiguration()) {
+      @Override public int getIdentifier(String name, String type, String pkg) {
+        if (RecordingTileIcon.CAMERA.equals(name) && "drawable".equals(type) && Protocol.TARGET.equals(pkg))
+          return R.drawable.ic_arrow; // A static vector in the test APK.
+        return super.getIdentifier(name, type, pkg);
+      }
+      @Override public Drawable getDrawable(int id, Theme theme) {
+        if (id == R.drawable.ic_arrow) throw new AssertionError("Used a themed tile override");
+        return super.getDrawable(id, theme);
+      }
+    };
+    Context editor = new ContextWrapper(app) {
+      @Override public Resources getResources() { return systemUi; }
+    };
+    var artwork = new CombinedEditorTiles.RecorderArtwork(Preview.class);
+    Icon original = new Icon("画面録画");
+    for (String spec : List.of("screenrecord", "custom(com.oplus.screenrecorder/.floatwindow.services.QuickPanelService)")) {
+      Preview tile = new Preview(spec, original);
+      assertEquals(RecordingTileIcon.CAMERA, artwork.apply(tile, editor));
+      assertEquals(spec, tile.getTileSpec().getSpec());
+      assertEquals("画面録画", tile.getIcon().getContentDescription());
+      assertTrue(((Icon.Loaded)tile.getIcon()).drawable instanceof android.graphics.drawable.VectorDrawable);
+    }
+    Preview unrelated = new Preview("rotation", original);
+    assertNull(artwork.apply(unrelated, editor));
+    assertSame(original, unrelated.getIcon());
+    Preview missing = new Preview("screenrecord", original);
+    assertEquals("missing-" + RecordingTileIcon.CAMERA, artwork.apply(missing, app));
+    assertSame(original, missing.getIcon());
+  }
+
   @Test public void availableLegacyTilesReceiveNativeNamesAndIconsWithoutAStaticConfig() throws Exception {
     CombinedEditorTiles editor = editor();
     Data input = data("inputmethod", "inputmethod", "star");

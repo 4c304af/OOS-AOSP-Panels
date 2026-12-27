@@ -285,6 +285,36 @@ public class ScreenTest {
   private static void assertStatus(View decor, int message) {
     TextView status = decor.findViewWithTag("system_ui_status");
     assertEquals(status.getResources().getString(message), status.getText().toString());
+    MaterialCardView card = decor.findViewWithTag("system_ui_status_card");
+    boolean required = message == R.string.restart_required;
+    int background = MaterialColors.getColor(card, required ? androidx.appcompat.R.attr.colorPrimary
+        : com.google.android.material.R.attr.colorSecondaryContainer);
+    int foreground = MaterialColors.getColor(card, required ? com.google.android.material.R.attr.colorOnPrimary
+        : com.google.android.material.R.attr.colorOnSecondaryContainer);
+    assertEquals(background, card.getCardBackgroundColor().getDefaultColor());
+    assertEquals(foreground, status.getCurrentTextColor());
+    ViewGroup row = (ViewGroup)card.getChildAt(0);
+    for (int i : new int[]{0, row.getChildCount() - 1})
+      assertEquals(foreground, ((android.widget.ImageView)row.getChildAt(i)).getImageTintList().getDefaultColor());
+    if (required) {
+      assertNotEquals(MaterialColors.getColor(card, com.google.android.material.R.attr.colorSecondaryContainer),
+          background);
+      assertTrue(androidx.core.graphics.ColorUtils.calculateContrast(foreground, background) >= 4.5);
+    }
+  }
+
+  @Test @Config(qualifiers = "+night")
+  public void darkRestartHighlightClearsWhenSettingIsReverted() throws Exception {
+    try (var ui = Robolectric.buildActivity(MainActivity.class).setup().visible()) {
+      ShadowLooper.idleMainLooper();
+      View decor = ui.get().getWindow().getDecorView();
+      View battery = decor.findViewWithTag(CombinedQsSettings.HOME_BATTERY);
+      battery.performClick();
+      assertStatus(decor, R.string.restart_required);
+      capture(decor, "home-restart-dark.png");
+      battery.performClick();
+      assertStatus(decor, R.string.offline);
+    }
   }
 
   @Test public void restartStatusTracksAppliedSettingsAcrossReopenAndRevert() throws Exception {
