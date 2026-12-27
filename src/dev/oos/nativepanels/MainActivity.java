@@ -259,6 +259,7 @@ public final class MainActivity extends AppCompatActivity {
     clearGroups();
     LinearLayout page = page();
     LinearLayout top = row();
+    boolean ci = "ci".equals(BuildConfig.BUILD_TYPE);
     MaterialTextView title = new MaterialTextView(this) {
       private final TextPaint probe = new TextPaint();
 
@@ -268,7 +269,8 @@ public final class MainActivity extends AppCompatActivity {
           int width = MeasureSpec.getSize(widthSpec) - getCompoundPaddingLeft() - getCompoundPaddingRight();
           probe.set(getPaint());
           int size = 26;
-          while (size > 16) {
+          // A patch version plus the CI badge can need the version's 14sp size at 320dp.
+          while (size > (ci ? 14 : 16)) {
             probe.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, size,
                 getResources().getDisplayMetrics()));
             if (Layout.getDesiredWidth(getText(), probe) <= width) break;
@@ -281,7 +283,6 @@ public final class MainActivity extends AppCompatActivity {
     };
     // Keep the version on the title baseline and measure both before sizing the title.
     String version = GitHubUpdates.INSTALLED_LABEL;
-    boolean ci = "ci".equals(BuildConfig.BUILD_TYPE);
     String prefix = getTitle() + "\u2002";
     SpannableString heading = new SpannableString(prefix + version + (ci ? "\u00a0CI" : ""));
     int start = prefix.length(), end = start + version.length();
