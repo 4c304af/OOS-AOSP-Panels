@@ -177,11 +177,13 @@ final class ShadeDecor implements View.OnAttachStateChangeListener, ViewTreeObse
     applyHeaderTypography();
     date.setEllipsize(TextUtils.TruncateAt.END);
     header.addView(clock, new LinearLayout.LayoutParams(-2, -2));
-    header.addView(details, new LinearLayout.LayoutParams(0, -2, 1f));
+    // The expanded date moves underneath the clock. Its touch target must stay
+    // inside its parent even when its text is drawn to the start of the icon row.
     LinearLayout.LayoutParams fill = new LinearLayout.LayoutParams(0, -2, 1f);
     fill.setMarginStart(dp(10));
     fill.setMarginEnd(dp(8));
-    details.addView(date, fill);
+    header.addView(date, fill);
+    header.addView(details, new LinearLayout.LayoutParams(-2, -2));
     details.addView(battery);
     statusIcons = runtime == null ? null : new CombinedStatusIcons(runtime, details, battery);
     header.setVisibility(View.INVISIBLE);
@@ -393,7 +395,7 @@ final class ShadeDecor implements View.OnAttachStateChangeListener, ViewTreeObse
     clockTarget(clock, open && opacity > 0f && !preview.visible());
     if (!sharedHeader.placed()) header.setAlpha(opacity);
 
-    // Both children are centred in the full header. Interpolate their centres
+    // All children are centred in the full header. Interpolate their centres
     // independently so one clock follows the finger through reversals, including RTL.
     float compact = headerHeight() - top;
     float rowY = (p - .5f) * extra;
@@ -413,6 +415,7 @@ final class ShadeDecor implements View.OnAttachStateChangeListener, ViewTreeObse
     clock.setScaleX(scale);
     clock.setScaleY(scale);
     clock.setTranslationY(clockY);
+    date.setTranslationY(rowY);
     details.setTranslationY(rowY);
     // As in AOSP the two date positions fade separately. Move between them
     // only while the date is invisible, leaving the live icon group in place.

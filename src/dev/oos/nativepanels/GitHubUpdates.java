@@ -14,6 +14,8 @@ import org.json.JSONObject;
 
 final class GitHubUpdates {
   private static final String REPO = "onichan0923/OOS-AOSP-Panels";
+  static final String PROJECT_PAGE = "https://github.com/" + REPO;
+  static final String RELEASES_PAGE = PROJECT_PAGE + "/releases";
   static final String INSTALLED_LABEL = versionLabel(BuildConfig.VERSION_NAME);
 
   // Older clients require three components in release tags and APK filenames.
@@ -43,7 +45,7 @@ final class GitHubUpdates {
   }
 
   record Release(Version version, String tag) {
-    String page() { return "https://github.com/" + REPO + "/releases/tag/" + tag; }
+    String page() { return RELEASES_PAGE + "/tag/" + tag; }
   }
 
   enum Status { CHECKING, AVAILABLE, CURRENT, EMPTY, RATE_LIMIT, FAILED }

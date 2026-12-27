@@ -131,6 +131,24 @@ public class ReleaseDialogsTest {
     assertTrue(dialog.isShowing());
   }
 
+  @Test public void projectLinkIsLastInAboutAndOpensTheRepositoryWithoutCheckingForUpdates() throws Exception {
+    try (var ui = Robolectric.buildActivity(MainActivity.class).setup().visible()) {
+      MainActivity app = ui.get();
+      finishCheck(app);
+      int requests = ShadowGitHubUpdates.calls.get();
+      View project = button(app, R.string.github_project);
+      View card = (View)project.getParent();
+      var list = (android.view.ViewGroup)card.getParent();
+      assertSame(card, list.getChildAt(list.getChildCount() - 1));
+      assertSame(button(app, R.string.license_title).getParent(), list.getChildAt(list.getChildCount() - 2));
+      project.performClick();
+      Intent link = shadowOf(app).getNextStartedActivity();
+      assertEquals(Intent.ACTION_VIEW, link.getAction());
+      assertEquals("https://github.com/onichan0923/OOS-AOSP-Panels", link.getDataString());
+      assertEquals(requests, ShadowGitHubUpdates.calls.get());
+    }
+  }
+
   @Test public void homeOpensSummaryAndBundledGplOffline() {
     try (var ui = Robolectric.buildActivity(MainActivity.class).setup()) {
       MainActivity activity = ui.get();
@@ -161,6 +179,33 @@ public class ReleaseDialogsTest {
       assertTrue(message(updates).contains("1.1.1"));
       updates.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
       assertEquals(release.page(), shadowOf(ui.get()).getNextStartedActivity().getDataString());
+    }
+  }
+
+  @Test public void rateLimitLinksToAllReleasesInsteadOfRetryingTheApi() throws Exception {
+    try (var ui = Robolectric.buildActivity(MainActivity.class).setup()) {
+      MainActivity app = ui.get();
+      finishCheck(app);
+      ShadowGitHubUpdates.response = new GitHubUpdates.Result(GitHubUpdates.Status.FAILED, null);
+      button(app, R.string.check_updates).performClick();
+      finishCheck(app);
+      AlertDialog prompt = dialog(app, UpdateCheckDialog.TAG);
+      var action = prompt.getButton(AlertDialog.BUTTON_POSITIVE);
+      assertEquals(app.getString(R.string.update_retry), action.getText().toString());
+      ShadowGitHubUpdates.response = new GitHubUpdates.Result(GitHubUpdates.Status.RATE_LIMIT, null);
+      action.performClick();
+      finishCheck(app);
+      assertEquals(app.getString(R.string.update_rate_limit), message(prompt));
+      assertEquals(app.getString(R.string.update_view_release), action.getText().toString());
+      assertNull(shadowOf(app).getNextStartedActivity());
+      int requests = ShadowGitHubUpdates.calls.get();
+      action.performClick();
+      ShadowLooper.idleMainLooper();
+      Intent link = shadowOf(app).getNextStartedActivity();
+      assertEquals(Intent.ACTION_VIEW, link.getAction());
+      assertEquals("https://github.com/onichan0923/OOS-AOSP-Panels/releases", link.getDataString());
+      assertEquals(requests, ShadowGitHubUpdates.calls.get());
+      assertFalse(prompt.isShowing());
     }
   }
 

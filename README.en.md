@@ -17,7 +17,7 @@
 | Screenshots | AOSP preview with options to hide Mind Space and add a delete button |
 | Clipboard | AOSP preview and an option to hide clipboard access notices for App Services and Link to Windows |
 | System and home screen | Android permission dialogs, Bluetooth device details, keyboard picker and home screen icon shapes. Icon packs follow the system color palette and light or dark mode |
-| Module settings | Check feature status and back up or restore switches and the home screen icon shape under About |
+| Module settings | Check feature status in Diagnostics. Back up or restore switches and the home screen icon shape under About |
 
 ## License
 

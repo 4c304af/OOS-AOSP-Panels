@@ -312,8 +312,7 @@ public class ShadeDecorTest {
     assertEquals(1, host.getChildCount());
     LinearLayout row = (LinearLayout) host.getChildAt(0);
     TextClock clock = (TextClock) row.getChildAt(0);
-    LinearLayout details = (LinearLayout) row.getChildAt(1);
-    View date = details.getChildAt(0);
+    View date = row.getChildAt(1);
     int extra = decor.expandedHeight() - decor.headerHeight();
     int compact = decor.headerHeight() - row.getPaddingTop();
     assertTrue(extra > 0);
@@ -352,7 +351,7 @@ public class ShadeDecorTest {
       decor.install();
       LinearLayout row = (LinearLayout) decor.createHeaderHost(context).getChildAt(0);
       TextClock clock = (TextClock) row.getChildAt(0);
-      TextClock date = (TextClock) ((LinearLayout) row.getChildAt(1)).getChildAt(0);
+      TextClock date = (TextClock) row.getChildAt(1);
       CharSequence day = date.getFormat24Hour();
       assertFalse(clock.getFormat24Hour().toString().contains("s"));
       for (boolean enabled : new boolean[]{true, false}) {
@@ -375,9 +374,9 @@ public class ShadeDecorTest {
     FrameLayout host = decor.createHeaderHost(context);
     LinearLayout row = (LinearLayout) host.getChildAt(0);
     TextClock clock = (TextClock) row.getChildAt(0);
-    LinearLayout details = (LinearLayout) row.getChildAt(1);
-    TextClock date = (TextClock) details.getChildAt(0);
-    TextView battery = (TextView) details.getChildAt(1);
+    TextClock date = (TextClock) row.getChildAt(1);
+    LinearLayout details = (LinearLayout) row.getChildAt(2);
+    TextView battery = (TextView) details.getChildAt(0);
     Typeface family = Typeface.create("variable-body-medium-emphasized", Typeface.NORMAL);
     if (Typeface.DEFAULT.equals(family)) assertEquals(500, clock.getTypeface().getWeight());
     else assertEquals(family, clock.getTypeface());
@@ -398,8 +397,7 @@ public class ShadeDecorTest {
     FrameLayout host = decor.createHeaderHost(context);
     LinearLayout row = (LinearLayout) host.getChildAt(0);
     TextClock clock = (TextClock) row.getChildAt(0);
-    LinearLayout details = (LinearLayout) row.getChildAt(1);
-    TextClock date = (TextClock) details.getChildAt(0);
+    TextClock date = (TextClock) row.getChildAt(1);
     row.dispatchConfigurationChanged(config);
     decor.expansion(1f);
     decor.positionHeader(Float.NaN, 0f);
@@ -414,7 +412,7 @@ public class ShadeDecorTest {
     assertTrue(clock.getHeight() >= clock.getLineHeight());
     assertTrue(date.getHeight() >= date.getLineHeight());
     float clockBottom = clock.getY() + clock.getHeight() * (1f + clock.getScaleY()) * .5f;
-    assertTrue(clockBottom <= details.getY() + date.getY());
+    assertTrue(clockBottom <= date.getY());
     decor.dispose();
   }
 
@@ -467,7 +465,7 @@ public class ShadeDecorTest {
     FrameLayout host = decor.createHeaderHost(activity);
     activity.setContentView(host);
     LinearLayout row = (LinearLayout)host.getChildAt(0);
-    View active = row.getChildAt(0), date = ((LinearLayout) row.getChildAt(1)).getChildAt(0);
+    View active = row.getChildAt(0), date = row.getChildAt(1);
     decor.setOpen(true, false);
     for (float progress : new float[]{0f, .3f, .49f, .51f, .7f, 1f, 0f}) {
       decor.expansion(progress);
@@ -515,6 +513,49 @@ public class ShadeDecorTest {
     decor.dispose();
   }
 
+  @Test
+  @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+  public void dateReceivesTapsAtItsVisiblePositionAfterExpansion() throws Exception {
+    try (var controller = org.robolectric.Robolectric.buildActivity(android.app.Activity.class).setup().visible()) {
+      var activity = controller.get();
+      var runtime = new PanelRuntime(null, getClass().getClassLoader());
+      var graph = new ClockGraph();
+      runtime.graph = graph;
+      ShadeDecor decor = new ShadeDecor(new FrameLayout(activity), null, runtime);
+      decor.install();
+      FrameLayout host = decor.createHeaderHost(activity);
+      activity.setContentView(host);
+      decor.setOpen(true, false);
+      TextClock date = (TextClock)Reflect.field(ShadeDecor.class, "date").get(decor);
+      Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+      for (float progress : new float[]{0f, 1f, .35f, 1f, 0f}) {
+        decor.expansion(progress);
+        int height = decor.expandedHeight();
+        host.measure(View.MeasureSpec.makeMeasureSpec(900, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
+        host.layout(0, 0, 900, height);
+        decor.positionHeader(Float.NaN, 0f);
+        int[] origin = new int[2], pos = new int[2];
+        host.getLocationInWindow(origin);
+        date.getLocationInWindow(pos);
+        var line = date.getLayout();
+        float start = pos[0] + date.getTotalPaddingLeft() - date.getScrollX() + line.getLineLeft(0);
+        float x = start + line.getLineWidth(0) / 4f;
+        float y = pos[1] + date.getHeight() / 2f;
+        boolean visible = date.getAlpha() > 0f;
+        assertEquals("hit at expansion " + progress, visible, decor.hitDate(x, y));
+        assertFalse(decor.hitDate(start + line.getLineWidth(0) + 10, y));
+        graph.calendar = null;
+        dispatchTap(host, x - origin[0], y - origin[1], MotionEvent.ACTION_CANCEL);
+        assertNull(graph.calendar);
+        dispatchTap(host, x - origin[0], y - origin[1], MotionEvent.ACTION_UP);
+        assertEquals("calendar at expansion " + progress, visible, graph.calendar != null);
+        assertEquals(0, graph.launches);
+      }
+      decor.dispose();
+    }
+  }
+
   private static void dispatchTap(View host, float x, float y, int endAction) {
     long t = android.os.SystemClock.uptimeMillis();
     for (int action : new int[]{MotionEvent.ACTION_DOWN, endAction}) {
@@ -531,7 +572,7 @@ public class ShadeDecorTest {
     decor.install();
     FrameLayout host = decor.createHeaderHost(context);
     LinearLayout row = (LinearLayout) host.getChildAt(0);
-    View clock = row.getChildAt(0), status = row.getChildAt(1);
+    View clock = row.getChildAt(0), date = row.getChildAt(1), status = row.getChildAt(2);
     decor.positionHeader(1f, 0f);
     float restingClock = clock.getTranslationY(), restingStatus = status.getTranslationY();
     float density = context.getResources().getDisplayMetrics().density;
@@ -540,6 +581,7 @@ public class ShadeDecorTest {
       decor.positionHeader(p, inherited);
       assertEquals(restingClock - (1 - p) * Math.round(48 * density), clock.getTranslationY() + inherited, .001f);
       assertEquals(restingStatus - (1 - p) * Math.round(72 * density), status.getTranslationY() + inherited, .001f);
+      assertEquals(status.getTranslationY(), date.getTranslationY(), .001f);
       float alpha = Math.max(0f, (p - .58f) / .42f);
       assertEquals(alpha, row.getAlpha() * p, .001f);
       assertEquals(2.57f, clock.getScaleY(), .001f);
@@ -557,21 +599,21 @@ public class ShadeDecorTest {
     decor.install();
     FrameLayout content = decor.createHeaderHost(c);
     LinearLayout header = (LinearLayout) content.getChildAt(0);
-    LinearLayout details = (LinearLayout) header.getChildAt(1);
+    LinearLayout details = (LinearLayout) header.getChildAt(2);
     assertTrue(header.getLayoutParams().height >= decor.headerHeight());
     assertEquals(android.text.format.DateFormat.getBestDateTimePattern(java.util.Locale.JAPAN, "MMMEd"),
-        ((TextClock)details.getChildAt(0)).getFormat24Hour());
+        ((TextClock)header.getChildAt(1)).getFormat24Hour());
     decor.setOpen(true, false);
     decor.onViewAttachedToWindow(frame);
     c.sendBroadcast(new Intent(Intent.ACTION_BATTERY_CHANGED)
         .putExtra(BatteryManager.EXTRA_LEVEL, 17).putExtra(BatteryManager.EXTRA_SCALE, 20));
     Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
-    assertEquals("85%", ((TextView) details.getChildAt(1)).getText().toString());
+    assertEquals("85%", ((TextView) details.getChildAt(0)).getText().toString());
     decor.onViewDetachedFromWindow(frame);
     c.sendBroadcast(new Intent(Intent.ACTION_BATTERY_CHANGED)
         .putExtra(BatteryManager.EXTRA_LEVEL, 10).putExtra(BatteryManager.EXTRA_SCALE, 20));
     Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
-    assertEquals("85%", ((TextView) details.getChildAt(1)).getText().toString());
+    assertEquals("85%", ((TextView) details.getChildAt(0)).getText().toString());
     decor.dispose();
     assertEquals(0, frame.getChildCount());
   }

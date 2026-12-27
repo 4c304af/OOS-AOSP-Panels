@@ -70,7 +70,7 @@ public class ScreenTest {
   }
 
   @Test
-  public void aboutShowsActiveAndPendingSettingsAndUsesTheSystemBackupPicker() throws Exception {
+  public void diagnosticsShowsFeatureStatusAndAboutKeepsTheBackupPicker() throws Exception {
     try (var host = new TestSystemUiReceiver()) {
       host.enableCardHook();
       host.preferences.edit().putBoolean("privacy", true).commit();
@@ -78,6 +78,9 @@ public class ScreenTest {
         MainActivity app = controller.get();
         ShadowLooper.idleMainLooper();
         View root = app.getWindow().getDecorView();
+        assertNull(findText(root, app.getString(R.string.feature_status)));
+        root.findViewWithTag("diagnostics").performClick();
+        ShadowLooper.idleMainLooper();
         findText(root, app.getString(R.string.feature_status)).performClick();
         AlertDialog status = (AlertDialog)ShadowDialog.getLatestDialog();
         View list = status.getWindow().getDecorView();
@@ -85,6 +88,8 @@ public class ScreenTest {
         assertNotNull(findText(list, app.getString(R.string.state_active)));
         assertNotNull(findText(list, app.getString(R.string.state_restart)));
         status.dismiss();
+        app.getOnBackPressedDispatcher().onBackPressed();
+        ShadowLooper.idleMainLooper();
         findText(root, app.getString(R.string.settings_backup)).performClick();
         AlertDialog backup = (AlertDialog)ShadowDialog.getLatestDialog();
         backup.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
@@ -527,11 +532,10 @@ public class ScreenTest {
       assertTrue(dialog.isShowing());
       assertNotNull(findText(dialog.getWindow().getDecorView(), confirm));
       dialog.dismiss();
-      Method showLog = MainActivity.class.getDeclaredMethod("showDiagnostics");
-      showLog.setAccessible(true);
-      showLog.invoke(activity);
+      activity.getWindow().getDecorView().findViewWithTag("diagnostics").performClick();
       ShadowLooper.idleMainLooper();
       assertNotNull(findText(activity.getWindow().getDecorView(), log));
+      assertNotNull(findText(activity.getWindow().getDecorView(), activity.getString(R.string.feature_status)));
       assertTrue(activity.getString(R.string.status_hooks, 1,2,3,4,5,6,7,8,9,10).contains("10"));
     }
   }
@@ -634,13 +638,12 @@ public class ScreenTest {
       View root = activity.getWindow().getDecorView();
       float density = activity.getResources().getDisplayMetrics().density;
       String[][] groups = {
-          {"combined_qs", Protocol.QS_CLOCK_SECONDS, CombinedQsSettings.HOME_BATTERY},
+          {"combined_qs", CombinedQsSettings.HOME_BATTERY},
           {"internet", "modes", "bluetooth", "media", "users", "privacy", "flashlight"},
           {"notification_cards", "channels", Protocol.LOCK_OVERFLOW, Protocol.LOCK_CAPSULE_COLORS},
-          {Protocol.CLIPBOARD, Protocol.CLIPBOARD_TOAST, CombinedQsSettings.SCREENSHOT, CombinedQsSettings.HIDE_MIND_SPACE,
-              CombinedQsSettings.SHOW_DELETE},
+          {Protocol.CLIPBOARD, CombinedQsSettings.SCREENSHOT, Protocol.CLIPBOARD_TOAST},
           {CombinedQsSettings.PERMISSION_DIALOG, CombinedQsSettings.BLUETOOTH_DETAILS, "ime",
-              CombinedQsSettings.LAUNCHER_ICONS}
+              CombinedQsSettings.LAUNCHER_ICONS, CombinedQsSettings.LAUNCHER_SHAPE}
       };
       int[] position = new int[2];
       int previous = -1;
@@ -649,10 +652,10 @@ public class ScreenTest {
         assertEquals(group.length, list.getChildCount());
         for (int i = 0; i < group.length; i++) {
           String key = group[i];
-          MaterialSwitch toggle = root.findViewWithTag(key);
-          assertTrue(key, android.text.TextUtils.isEmpty(toggle.getText()));
-          assertFalse(key, android.text.TextUtils.isEmpty(toggle.getContentDescription()));
-          MaterialCardView card = itemFor(toggle);
+          View control = root.findViewWithTag(key);
+          if (CombinedQsSettings.LAUNCHER_SHAPE.equals(key)) assertTrue(control.isClickable());
+          else assertSwitchLabel((MaterialSwitch)control);
+          MaterialCardView card = itemFor(control);
           assertSame(key, card, list.getChildAt(i));
           card.getLocationInWindow(position);
           assertTrue(key, previous < position[1]);
@@ -670,7 +673,41 @@ public class ScreenTest {
       View about = findText(root, activity.getString(R.string.section_about));
       about.getLocationInWindow(position);
       assertTrue(previous < position[1]);
+      for (String[] group : new String[][]{
+          {"combined_qs", Protocol.QS_CLOCK_SECONDS},
+          {CombinedQsSettings.SCREENSHOT, CombinedQsSettings.HIDE_MIND_SPACE, CombinedQsSettings.SHOW_DELETE}}) {
+        View main = root.findViewWithTag(group[0]);
+        main.getLocationInWindow(position);
+        int bottom = position[1] + main.getHeight();
+        for (int i = 1; i < group.length; i++) {
+          View option = root.findViewWithTag(group[i]);
+          assertSame(group[i], itemFor(main), itemFor(option));
+          option.getLocationInWindow(position);
+          assertTrue(group[i], position[1] >= bottom);
+          bottom = position[1] + option.getHeight();
+          assertSwitchLabel((MaterialSwitch)option);
+        }
+      }
+      for (int[] labels : new int[][]{
+          {R.string.combined_qs, R.string.qs_clock_seconds},
+          {R.string.lock_overflow, R.string.lock_capsule_colors},
+          {R.string.clipboard_overlay, R.string.clipboard_sync_toast},
+          {R.string.screenshot_preview, R.string.screenshot_hide_mind_space, R.string.screenshot_show_delete},
+          {R.string.launcher_icons, R.string.launcher_shape}}) {
+        findText(root, activity.getString(labels[0])).getLocationInWindow(position);
+        int start = position[0];
+        for (int i = 1; i < labels.length; i++) {
+          String title = activity.getString(labels[i]);
+          findText(root, title).getLocationInWindow(position);
+          assertEquals(title, start, position[0]);
+        }
+      }
     }
+  }
+
+  private void assertSwitchLabel(MaterialSwitch toggle) {
+    assertTrue(android.text.TextUtils.isEmpty(toggle.getText()));
+    assertFalse(android.text.TextUtils.isEmpty(toggle.getContentDescription()));
   }
 
   private void assertHomeSwitches(View decor) {

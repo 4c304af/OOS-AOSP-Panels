@@ -55,10 +55,11 @@
     <string name="update_current">最新バージョン（%1$s）を使用しています。</string>
     <string name="update_empty">この更新チャンネルには、APK を含むリリースがまだありません。</string>
     <string name="update_failed">GitHub で更新を確認できませんでした。通信状況を確認して、もう一度お試しください。</string>
-    <string name="update_rate_limit">GitHub のリクエスト上限に達しました。しばらくしてからお試しください。</string>
+    <string name="update_rate_limit">GitHub のリクエスト上限に達しました。リリースページで最新版を確認できます。</string>
     <string name="update_retry">再試行</string>
     <string name="update_no_browser">GitHub のリリースページを開けるアプリがありません。</string>
     <string name="license_title">オープンソースライセンス</string>
+    <string name="github_project">GitHub のプロジェクトページ</string>
     <string name="license_summary">このモジュールの独自コードには GNU GPL バージョン 3 のみ（GPL-3.0-only）が適用されます。使用、改変、再配布ができます。改変した APK を配布する場合は GPLv3 を適用し、ライセンスの条件に従って、対応する完全なソースコードを受領者に提供する必要があります。\n\n公式 APK のソースコードは、各バージョンの GitHub リリースページの「Source code」から取得できます。第三者のコンポーネントや素材には、それぞれのライセンスが適用されます。</string>
     <string name="license_full">ライセンス全文を読む</string>
     <string name="license_unavailable">APK からライセンス本文を読み込めませんでした。</string>

@@ -303,6 +303,7 @@ public final class MainActivity extends AppCompatActivity {
     restartButton.setOnClickListener(v -> confirmRestart());
     top.addView(restartButton, new LinearLayout.LayoutParams(dp(48), dp(48)));
     MaterialButton log = iconButton(R.drawable.ic_diagnostics, getString(R.string.diagnostics));
+    log.setTag("diagnostics");
     log.setOnClickListener(v -> showDiagnostics());
     MaterialButton help = iconButton(R.drawable.ic_help, getString(R.string.help_title));
     help.setTag("help");
@@ -346,9 +347,9 @@ public final class MainActivity extends AppCompatActivity {
     margin(stateCard, 4, 0);
     page.addView(stateCard);
     LinearLayout quick = section(page, R.string.section_quick);
-    feature(quick, "combined_qs", R.string.combined_qs, R.string.combined_desc, R.drawable.ic_combined_qs);
+    feature(quick, "combined_qs", R.string.combined_qs, R.string.combined_desc, R.drawable.ic_combined_qs,
+        new Option(Protocol.QS_CLOCK_SECONDS, R.string.qs_clock_seconds, R.drawable.ic_clock));
     featureNames.put(Protocol.FOOTER, R.string.notification_footer);
-    feature(quick, Protocol.QS_CLOCK_SECONDS, R.string.qs_clock_seconds, 0, R.drawable.ic_clock);
     feature(quick, CombinedQsSettings.HOME_BATTERY, R.string.home_battery, R.string.home_battery_desc,
         R.drawable.ic_battery);
 
@@ -378,13 +379,11 @@ public final class MainActivity extends AppCompatActivity {
     LinearLayout previews = section(page, R.string.section_previews);
     feature(previews, Protocol.CLIPBOARD, R.string.clipboard_overlay, R.string.clipboard_overlay_desc,
         R.drawable.ic_copy);
-    feature(previews, Protocol.CLIPBOARD_TOAST, R.string.clipboard_sync_toast, 0, R.drawable.ic_dnd);
     feature(previews, CombinedQsSettings.SCREENSHOT, R.string.screenshot_preview, R.string.screenshot_desc,
-        R.drawable.ic_screenshot);
-    feature(previews, CombinedQsSettings.HIDE_MIND_SPACE, R.string.screenshot_hide_mind_space, 0,
-        R.drawable.ic_bookmark_add);
-    feature(previews, CombinedQsSettings.SHOW_DELETE, R.string.screenshot_show_delete, 0,
-        R.drawable.ic_screenshot_delete);
+        R.drawable.ic_screenshot,
+        new Option(CombinedQsSettings.HIDE_MIND_SPACE, R.string.screenshot_hide_mind_space, R.drawable.ic_bookmark_add),
+        new Option(CombinedQsSettings.SHOW_DELETE, R.string.screenshot_show_delete, R.drawable.ic_screenshot_delete));
+    feature(previews, Protocol.CLIPBOARD_TOAST, R.string.clipboard_sync_toast, 0, R.drawable.ic_dnd);
 
     LinearLayout system = section(page, R.string.section_system);
     feature(system, CombinedQsSettings.PERMISSION_DIALOG, R.string.permission_dialogs,
@@ -394,10 +393,12 @@ public final class MainActivity extends AppCompatActivity {
     feature(system, "ime", R.string.ime, R.string.ime_desc, R.drawable.ic_keyboard);
     feature(system, CombinedQsSettings.LAUNCHER_ICONS, R.string.launcher_icons,
         R.string.launcher_icons_desc, R.drawable.ic_refresh);
+    addLauncherShape(system);
     featureNames.put(CombinedQsSettings.LAUNCHER_SHAPE, R.string.launcher_shape);
+    // The palette and shape are independent, but both use the same launcher process.
+    addScopeControls(page, "launcher");
 
     LinearLayout about = section(page, R.string.section_about);
-    aboutAction(about, R.string.feature_status, R.drawable.ic_diagnostics, v -> showFeatureStatus());
     aboutAction(about, R.string.settings_backup, R.drawable.ic_copy, v -> showBackup());
     aboutAction(about, R.string.check_updates, R.drawable.ic_refresh, v -> {
       updates.promptHandled = true;
@@ -406,6 +407,13 @@ public final class MainActivity extends AppCompatActivity {
     });
     aboutAction(about, R.string.license_title, R.drawable.ic_diagnostics,
         v -> new LicenseDialog().showNow(getSupportFragmentManager(), "license"));
+    aboutAction(about, R.string.github_project, R.drawable.ic_open, v -> {
+      try {
+        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(GitHubUpdates.PROJECT_PAGE)));
+      } catch (ActivityNotFoundException | SecurityException unavailable) {
+        notice(R.string.help_link_failed);
+      }
+    });
 
     updatePermissionScope(permissionScope.state());
     updateBluetoothScope(bluetoothDetailsScope.state());
@@ -482,17 +490,42 @@ public final class MainActivity extends AppCompatActivity {
     addItem(list, button);
   }
 
-  private void feature(LinearLayout list, String key, int titleId, int description, int iconRes) {
+  private record Option(String key, int title, int icon) {}
+
+  private void feature(LinearLayout list, String key, int titleId, int description, int iconRes,
+      Option... options) {
+    LinearLayout body = column();
+    addFeatureRow(body, key, titleId, description, iconRes, false);
+    if (Protocol.LOCK_OVERFLOW.equals(key)) addNotificationTest(body);
+    if (options.length > 0) {
+      var divider = new com.google.android.material.divider.MaterialDivider(this);
+      divider.setDividerInsetStart(dp(64));
+      divider.setDividerInsetEnd(dp(16));
+      body.addView(divider);
+    }
+    for (Option option : options)
+      addFeatureRow(body, option.key(), option.title(), 0, option.icon(), true);
+    String scope = switch (key) {
+      case CombinedQsSettings.PERMISSION_DIALOG -> "permission";
+      case CombinedQsSettings.BLUETOOTH_DETAILS -> "bluetooth";
+      case CombinedQsSettings.SCREENSHOT -> "screenshot";
+      default -> null;
+    };
+    if (scope != null) addScopeControls(body, scope);
+    addItem(list, body);
+  }
+
+  private void addFeatureRow(LinearLayout body, String key, int titleId, int description, int iconRes,
+      boolean dependent) {
     featureNames.put("combined_qs".equals(key) ? CombinedQsSettings.QUERY : key, titleId);
     boolean preview = Protocol.oosPanel(key) || "ime".equals(key);
-    boolean dependent = CombinedQsSettings.screenshotOption(key) || Protocol.QS_CLOCK_SECONDS.equals(key);
     boolean compact = dependent || Protocol.CLIPBOARD_TOAST.equals(key) || Protocol.LOCK_CAPSULE_COLORS.equals(key);
-    LinearLayout body = column();
     LinearLayout line = row();
     line.setPaddingRelative(0, 0, dp(16), 0);
     LinearLayout labelArea = row();
     labelArea.setMinimumHeight(dp(compact ? 56 : 64));
-    labelArea.setPaddingRelative(dp(compact ? 36 : 16), dp(10), dp(12), dp(10));
+    // Centre 24dp icons in the same 36dp column as the main icons.
+    labelArea.setPaddingRelative(dp(compact ? 22 : 16), dp(10), dp(12), dp(10));
     int iconSize = dp(compact ? 24 : 36);
     ImageView symbol = icon(iconRes, color(compact ? com.google.android.material.R.attr.colorOnSurfaceVariant
         : com.google.android.material.R.attr.colorOnPrimaryContainer));
@@ -506,7 +539,7 @@ public final class MainActivity extends AppCompatActivity {
     labelArea.addView(symbol, new LinearLayout.LayoutParams(iconSize, iconSize));
     String title = getString(titleId);
     LinearLayout titles = column();
-    titles.setPaddingRelative(dp(compact ? 16 : 12), 0, 0, 0);
+    titles.setPaddingRelative(dp(compact ? 18 : 12), 0, 0, 0);
     MaterialTextView name = label(title, 16, !compact);
     wrapText(name);
     titles.addView(name);
@@ -550,20 +583,9 @@ public final class MainActivity extends AppCompatActivity {
     }
     line.addView(toggle, new LinearLayout.LayoutParams(-2, dp(48)));
     body.addView(line);
-    if (Protocol.LOCK_OVERFLOW.equals(key)) addNotificationTest(body);
-    if (CombinedQsSettings.LAUNCHER_ICONS.equals(key)) addLauncherShape(body);
-    String scope = switch (key) {
-      case CombinedQsSettings.PERMISSION_DIALOG -> "permission";
-      case CombinedQsSettings.BLUETOOTH_DETAILS -> "bluetooth";
-      case CombinedQsSettings.SCREENSHOT -> "screenshot";
-      case CombinedQsSettings.LAUNCHER_ICONS -> "launcher";
-      default -> null;
-    };
-    if (scope != null) addScopeControls(body, scope);
-    addItem(list, body);
   }
 
-  private void addLauncherShape(LinearLayout body) {
+  private void addLauncherShape(LinearLayout list) {
     String[] labels = getResources().getStringArray(R.array.launcher_shapes);
     LinearLayout line = row();
     line.setTag(CombinedQsSettings.LAUNCHER_SHAPE);
@@ -613,7 +635,7 @@ public final class MainActivity extends AppCompatActivity {
           .setNegativeButton(android.R.string.cancel, null).show();
     });
     ripple(line);
-    body.addView(line);
+    addItem(list, line);
   }
 
   private Drawable shapePreview(LauncherIconShape shape) {
@@ -680,7 +702,7 @@ public final class MainActivity extends AppCompatActivity {
     MaterialTextView status = supportingText("");
     status.setTag(tag + "_scope_status");
     status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-    status.setPadding(dp(16), 0, dp(16), dp(10));
+    status.setPadding(dp(16), "launcher".equals(tag) ? dp(8) : 0, dp(16), dp(10));
     body.addView(status);
     MaterialButton retry = secondaryAction(body, tag + "_scope_retry");
     if ("permission".equals(tag)) {
@@ -1038,6 +1060,14 @@ public final class MainActivity extends AppCompatActivity {
     cp.setMarginStart(dp(10));
     actions.addView(copy, cp);
     page.addView(actions);
+    MaterialButton status = new MaterialButton(this, null,
+        com.google.android.material.R.attr.materialButtonOutlinedStyle);
+    status.setText(R.string.feature_status);
+    status.setIconResource(R.drawable.ic_diagnostics);
+    status.setMinHeight(dp(52));
+    status.setOnClickListener(v -> showFeatureStatus());
+    margin(status, 6, 0);
+    page.addView(status);
     MaterialCardView box =
         card(color(com.google.android.material.R.attr.colorSurfaceBright), 24);
     margin(box, 18, 0);

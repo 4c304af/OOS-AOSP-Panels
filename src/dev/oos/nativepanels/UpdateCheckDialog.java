@@ -67,23 +67,25 @@ public final class UpdateCheckDialog extends DialogFragment {
     if (action == null || result == null) return;
     action.setVisibility(View.GONE);
     switch (result.status()) {
-      case AVAILABLE -> {
-        dialog.setMessage(getString(R.string.update_available,
-            GitHubUpdates.versionLabel(result.release().version().name()), GitHubUpdates.INSTALLED_LABEL));
+      case AVAILABLE, RATE_LIMIT -> {
+        boolean limited = result.status() == GitHubUpdates.Status.RATE_LIMIT;
+        String page = limited ? GitHubUpdates.RELEASES_PAGE : result.release().page();
+        dialog.setMessage(limited ? getString(R.string.update_rate_limit)
+            : getString(R.string.update_available, GitHubUpdates.versionLabel(result.release().version().name()),
+                GitHubUpdates.INSTALLED_LABEL));
         action.setText(R.string.update_view_release);
         action.setOnClickListener(v -> {
           try {
-            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(result.release().page())));
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(page)));
             dismiss();
-          } catch (ActivityNotFoundException unavailable) {
+          } catch (ActivityNotFoundException | SecurityException unavailable) {
             Toast.makeText(requireContext(), R.string.update_no_browser, Toast.LENGTH_LONG).show();
           }
         });
         action.setVisibility(View.VISIBLE);
       }
-      case FAILED, RATE_LIMIT -> {
-        dialog.setMessage(getString(result.status() == GitHubUpdates.Status.RATE_LIMIT
-            ? R.string.update_rate_limit : R.string.update_failed));
+      case FAILED -> {
+        dialog.setMessage(getString(R.string.update_failed));
         action.setText(R.string.update_retry);
         action.setOnClickListener(v -> check.start());
         action.setVisibility(View.VISIBLE);

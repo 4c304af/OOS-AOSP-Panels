@@ -57,10 +57,11 @@
     <string name="update_current">You’re up to date (%1$s).</string>
     <string name="update_empty">No published release with an APK is available for this update channel.</string>
     <string name="update_failed">Couldn’t check GitHub for updates. Check your connection and try again.</string>
-    <string name="update_rate_limit">GitHub’s request limit was reached. Try again later.</string>
+    <string name="update_rate_limit">GitHub’s request limit was reached. Check the releases page for the latest version.</string>
     <string name="update_retry">Try again</string>
     <string name="update_no_browser">No app can open the GitHub release page.</string>
     <string name="license_title">Open-source license</string>
+    <string name="github_project">GitHub project page</string>
     <string name="license_summary">This module’s original code is licensed under GNU GPL version 3 only (GPL-3.0-only). You can use, modify and share it. If you distribute a modified APK, you must license it under GPLv3 and provide recipients with its complete corresponding source code under the terms of the license.\n\nThe source for each official APK is available under “Source code” on its GitHub release page. Third-party components and artwork retain their own licenses.</string>
     <string name="license_full">Read full license</string>
     <string name="license_unavailable">The license text could not be read from the APK.</string>
