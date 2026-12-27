@@ -52,6 +52,10 @@ public class HomeTitleTest {
       if (japanese) {
         assertTrue(label.startsWith("しらさぎ"));
         assertWordmark(title, original, row);
+        if (row == 0) {
+          float gap = layout.getPrimaryHorizontal(start) - layout.getPrimaryHorizontal(start - 1);
+          assertEquals(7 * title.getResources().getDisplayMetrics().density, gap, 1f);
+        }
       } else {
         assertEquals(0, ((Spanned) title.getText()).getSpans(
             0, start - 1, ForegroundColorSpan.class).length);

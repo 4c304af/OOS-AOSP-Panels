@@ -63,12 +63,15 @@ final class HomeTitle extends MaterialTextView {
     updateArtwork(preferences.getBoolean(EGRET, false));
   }
 
+  boolean hasJapaneseWordmark() {
+    return "ja".equals(getResources().getConfiguration().getLocales().get(0).getLanguage());
+  }
+
   private void updateArtwork(boolean showEgret) {
     showingEgret = showEgret;
-    String language = getResources().getConfiguration().getLocales().get(0).getLanguage();
     if (showEgret) {
       artwork = getContext().getDrawable(R.drawable.shirasagi_egret).mutate();
-    } else if ("ja".equals(language)) {
+    } else if (hasJapaneseWordmark()) {
       artwork = getContext().getDrawable(R.drawable.shirasagi_wordmark).mutate();
     } else {
       artwork = null;

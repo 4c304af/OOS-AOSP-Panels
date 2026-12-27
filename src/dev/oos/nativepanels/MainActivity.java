@@ -274,7 +274,10 @@ public final class MainActivity extends AppCompatActivity {
     int start = prefix.length(), end = start + version.length();
     int versionSize = Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 14,
         getResources().getDisplayMetrics()));
-    heading.setSpan(new AbsoluteSizeSpan(versionSize), start, ci ? end + 1 : end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+    // Use the version's 14sp en space next to the wordmark, keeping the name at 26sp.
+    int sizeStart = title.hasJapaneseWordmark() ? start - 1 : start;
+    heading.setSpan(new AbsoluteSizeSpan(versionSize), sizeStart, ci ? end + 1 : end,
+        Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
     heading.setSpan(new TypefaceSpan("sans-serif"), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
     heading.setSpan(new ForegroundColorSpan(color(com.google.android.material.R.attr.colorOnSurfaceVariant)),
         start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
