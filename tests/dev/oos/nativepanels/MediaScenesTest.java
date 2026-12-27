@@ -5,6 +5,35 @@ import static org.junit.Assert.*;
 import org.junit.Test;
 
 public class MediaScenesTest {
+  public static final class Button {
+    private Object action;
+    public Object getAction() { return action; }
+    public Object getAlternate() { return action; }
+  }
+
+  @Test public void actionReadsFollowRebindingAndSupportRenamedFields() throws Exception {
+    var direct = CombinedMedia.accessor(Button.class, "action", "getAction");
+    var renamed = CombinedMedia.accessor(Button.class, "alternate", "getAlternate");
+    var button = new Button();
+    assertNull(direct.read(button));
+    assertNull(renamed.read(button));
+    for (int i = 0; i < 3; i++) {
+      button.action = new Object();
+      assertSame(button.action, direct.read(button));
+      assertSame(button.action, renamed.read(button));
+    }
+  }
+
+  @Test public void additionalActionsWithNoOosResourceReuseOnlyMatchingCallbacksAndArtwork() {
+    var cache = new CombinedMedia.TransportCache();
+    Object action = new Object(), run = new Object(), model = new Object(), icon = new Object();
+    cache.put(action, null, run, icon, 0, "詞", model);
+    assertSame(model, cache.find(action, null, run, icon, 0, "詞"));
+    assertNull(cache.find(action, null, null, icon, 0, "詞"));
+    assertNull(cache.find(action, null, run, new Object(), 0, "詞"));
+    assertNull(cache.find(action, null, run, icon, 0, "收藏"));
+    assertNull(cache.find(action, null, run, icon, 5, "詞"));
+  }
   @Test public void movementTimingKeepsSeparateCompletedPullsAndIgnoresMidDragChanges() {
     var frames = new QsExpansionFrames();
     for (var scene : new CombinedMedia.Scenes[]{SHARED, EMPTY}) {

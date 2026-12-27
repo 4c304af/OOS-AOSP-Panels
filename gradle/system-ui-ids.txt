@@ -4,6 +4,7 @@ dev.oos.nativepanels:drawable/ic_bookmark_add = 0x7f07008e
 dev.oos.nativepanels:drawable/ic_bug_report = 0x7f07008f
 dev.oos.nativepanels:drawable/ic_chevron_end = 0x7f070097
 dev.oos.nativepanels:drawable/ic_content_paste = 0x7f07009c
+dev.oos.nativepanels:drawable/ic_screenrecord = 0x7f0700b4
 dev.oos.nativepanels:drawable/ic_screenshot_delete = 0x7f0700b5
 dev.oos.nativepanels:drawable/ic_screenshot_scroll = 0x7f0700b6
 dev.oos.nativepanels:drawable/ic_screenshot_share = 0x7f0700b7

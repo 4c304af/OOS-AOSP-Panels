@@ -1,8 +1,13 @@
 package dev.oos.nativepanels;
 
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.res.Configuration;
 import android.content.res.Resources;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.drawable.AdaptiveIconDrawable;
+import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 import android.os.Handler;
 import android.util.Log;
@@ -26,6 +31,7 @@ final class CombinedEditorTiles {
   private final PanelRuntime runtime;
   private Field currentTiles, stateLabel, queryHandler, queryCache;
   private Method currentUser, userContext, currentSpecs, flowValue, specName, editingState;
+  private Method currentTilesList, tileName, tileState;
   private Method query, clearQuery, listen, allTiles, infoSpec, infoState, infoVisible;
   private Method iconProvider, providerIcon, iconDrawable;
   private Method tileDestroyed, destroyTile;
@@ -62,6 +68,11 @@ final class CombinedEditorTiles {
     queryHandler = Reflect.field(helper, "mBgHandler");
     queryCache = Reflect.field(helper, "mCacheTiles");
     Class<?> tile = runtime.type("com.android.systemui.plugins.qs.QSTile");
+    try {
+      tileName = tile.getMethod("getTileSpec");
+      tileState = tile.getMethod("getState");
+      currentTilesList = interactor.getMethod("getCurrentQSTiles");
+    } catch (NoSuchMethodException absent) { /* Retain the stock query on older builds. */ }
     tileDestroyed = tile.getMethod("isDestroyed");
     destroyTile = tile.getMethod("destroy");
     customTile = runtime.type("com.android.systemui.qs.external.CustomTile");
@@ -139,34 +150,44 @@ final class CombinedEditorTiles {
     deoptimize("com.android.systemui.qs.panels.domain.interactor.EditTilesListInteractor$getTilesToEdit$1", "invokeSuspend");
     deoptimize("com.android.systemui.qs.panels.ui.viewmodel.toolbar.EditModeButtonViewModel", "onButtonClick");
     deoptimize("com.android.systemui.qs.panels.ui.viewmodel.toolbar.EditModeButtonViewModel$onButtonClick$1", "invokeSuspend");
-    try { installRecorderPreview(interactor, tile, state, spec, commonIcon, category); }
+    try { installRecorderPreview(state, spec, commonIcon, category); }
     catch (ReflectiveOperationException absent) { /* Other editor versions keep their native preview. */ }
     status = "ready";
   }
 
-  private void installRecorderPreview(Class<?> interactor, Class<?> tile, Class<?> state, Class<?> spec,
+  private void installRecorderPreview(Class<?> state, Class<?> spec,
       Class<?> icon, Class<?> category) throws ReflectiveOperationException {
     Class<?> text = runtime.type("androidx.compose.ui.text.AnnotatedString");
     Constructor<?> preview = runtime.type("com.android.systemui.qs.panels.ui.viewmodel.EditTileViewModel")
         .getConstructor(spec, icon, text, text, text, icon, boolean.class, boolean.class, Set.class, category);
-    Method current = interactor.getMethod("getCurrentQSTiles");
-    Method tileName = tile.getMethod("getTileSpec"), tileState = tile.getMethod("getState");
-    Field capability = state.getField("dualTarget");
+    Field capability = Reflect.optionalField(state, "dualTarget");
+    Method description = icon.getMethod("getContentDescription");
+    Constructor<?> resourceIcon = runtime.type(icon.getName() + "$Resource")
+        .getConstructor(int.class, description.getReturnType());
     runtime.module.hook(preview).setId("native-panels:edit-recorder-targets").intercept(chain -> {
       Session active = session;
-      if (active == null || !(boolean)chain.getArg(6) || (boolean)chain.getArg(7)) return chain.proceed();
+      if (active == null) return chain.proceed();
       String name = (String)specName.invoke(chain.getArg(0));
-      if (!CombinedTileClicks.recorderSpec(name) || !active.current()) return chain.proceed();
-      // The editor rebuilds its current tiles after Add and Resize. Read the same live backend as the grid.
-      for (Object backend : (List<?>)current.invoke(active.source)) {
-        if (CombinedTileClicks.recorderBackend(name, backend.getClass().getName())
-            && name.equals(tileName.invoke(backend)) && capability.getBoolean(tileState.invoke(backend))) {
-          Object[] args = chain.getArgs().toArray();
-          args[7] = true;
-          return chain.proceed(args);
+      String resource = CombinedTileClicks.recorderDrawable(name, 1);
+      if (resource == null || !active.current()) return chain.proceed();
+      Object[] args = chain.getArgs().toArray();
+      // Available tiles have no live backend. Supply the same artwork before
+      // and after Add, preserving the app badge, accessible name and tile spec.
+      try {
+        int id = active.context.getResources().getIdentifier(resource, "drawable", Protocol.TARGET);
+        if (id != 0) args[1] = resourceIcon.newInstance(id, description.invoke(args[1]));
+      } catch (ReflectiveOperationException | RuntimeException | LinkageError absent) { /* Keep the stock icon. */ }
+      if (currentTilesList != null && capability != null && (boolean)args[6] && !(boolean)args[7]
+          && CombinedTileClicks.recorderSpec(name)) {
+        for (Object backend : (List<?>)currentTilesList.invoke(active.source)) {
+          if (CombinedTileClicks.recorderBackend(name, backend.getClass().getName())
+              && name.equals(tileName.invoke(backend)) && capability.getBoolean(tileState.invoke(backend))) {
+            args[7] = true;
+            break;
+          }
         }
       }
-      return chain.proceed();
+      return chain.proceed(args);
     });
     deoptimize("com.android.systemui.qs.panels.ui.viewmodel.UnloadedEditTileViewModel", "load");
   }
@@ -216,12 +237,25 @@ final class CombinedEditorTiles {
     Set<String> available = new LinkedHashSet<>(), selected = new LinkedHashSet<>();
     for (Object selectedSpec : (List<?>)currentSpecs.invoke(active.source))
       selected.add((String)specName.invoke(selectedSpec));
+    // ServiceInfo.loadIcon can return a masked launcher icon or a transparent
+    // placeholder. The selected tile already has the service's current artwork.
+    Map<String, Object> live = new LinkedHashMap<>();
+    if (currentTilesList != null) {
+      for (Object backend : (List<?>)currentTilesList.invoke(active.source)) {
+        String name = (String)tileName.invoke(backend);
+        if (name != null) live.put(iconKey(name), tileState.invoke(backend));
+      }
+    }
     for (Object info : (List<?>)allTiles.invoke(active.helper)) {
       String spec = (String)infoSpec.invoke(info);
       if (spec == null || spec.isEmpty()) continue;
       if ((boolean)infoVisible.invoke(info)) available.add(spec);
-      if (spec.startsWith("custom(")) continue;
-      Object state = infoState.invoke(info);
+      Object state = live.get(iconKey(spec));
+      if (state == null) state = infoState.invoke(info);
+      if (spec.startsWith("custom(")) {
+        addServiceIcon(active, presentation, spec, state);
+        continue;
+      }
       CharSequence nativeLabel = state == null ? null : (CharSequence)stateLabel.get(state);
       if (nativeLabel == null || nativeLabel.length() == 0) continue;
       String label = nativeLabel.toString();
@@ -237,6 +271,12 @@ final class CombinedEditorTiles {
       } catch (ReflectiveOperationException | RuntimeException unavailable) { /* Keep the existing editor icon. */ }
       presentation.put(spec, new Presentation(icon, loadedText.newInstance(label)));
       labels++;
+    }
+    // The stock query can omit services already bound by the grid.
+    for (var entry : live.entrySet()) {
+      String name = entry.getKey();
+      if (name.startsWith("custom(") && !presentation.containsKey(name))
+        addServiceIcon(active, presentation, name, entry.getValue());
     }
     Map<String, List<String>> aliases = new LinkedHashMap<>();
     try {
@@ -273,12 +313,7 @@ final class CombinedEditorTiles {
         filtered++;
         continue;
       }
-      Presentation presentation = catalog.presentation.get(name);
-      if (presentation == null || name.startsWith("custom(")) replacement.add(item);
-      else replacement.add(dataConstructor.newInstance(dataSpec.invoke(item),
-          presentation.icon != null ? presentation.icon : dataIcon.invoke(item),
-          presentation.label != null ? presentation.label : dataLabel.invoke(item),
-          dataAppName.invoke(item), dataAppIcon.invoke(item), dataCategory.invoke(item)));
+      replacement.add(present(item, name, catalog));
     }
     return replacement;
   }
@@ -301,12 +336,85 @@ final class CombinedEditorTiles {
         }
       }
       // An OEM service alias can normalize to a tile already represented above,
-      // making Add appear to do nothing. Third-party services without a native
-      // mapping are untouched; selected aliases remain removable/reorderable.
-      if (keep) replacement.add(item);
+      // making Add appear to do nothing. Selected aliases remain removable.
+      if (keep) replacement.add(present(item, spec, catalog));
       else customFiltered++;
     }
     return replacement;
+  }
+
+  // Compare short and fully-qualified service names only for artwork. The
+  // original spec remains the editor's identity for Add, Remove and Resize.
+  static String iconKey(String spec) {
+    if (spec == null || !spec.startsWith("custom(") || !spec.endsWith(")")) return spec;
+    ComponentName component = ComponentName.unflattenFromString(spec.substring(7, spec.length() - 1));
+    return component == null ? spec : "custom(" + component.flattenToShortString() + ")";
+  }
+
+  private Object present(Object item, String spec, Catalog catalog) throws ReflectiveOperationException {
+    Presentation preview = catalog.presentation.get(iconKey(spec));
+    if (preview == null) return item;
+    return dataConstructor.newInstance(dataSpec.invoke(item),
+        preview.icon != null ? preview.icon : dataIcon.invoke(item),
+        preview.label != null ? preview.label : dataLabel.invoke(item),
+        dataAppName.invoke(item), dataAppIcon.invoke(item), dataCategory.invoke(item));
+  }
+
+  private void addServiceIcon(Session active, Map<String, Presentation> presentation, String spec, Object state) {
+    if (CombinedTileClicks.recorderDrawable(spec, 1) != null || !spec.endsWith(")")) return;
+    Context context = active.context;
+    Drawable preview = null;
+    CharSequence label = null;
+    if (state != null) try {
+      label = (CharSequence)stateLabel.get(state);
+      Object icon = providerIcon.invoke(iconProvider.invoke(null, state));
+      if (icon != null) preview = serviceIcon((Drawable)iconDrawable.invoke(icon, context), context.getResources());
+    } catch (ReflectiveOperationException | RuntimeException ignored) {}
+    try {
+      if (preview == null) {
+        ComponentName component = ComponentName.unflattenFromString(spec.substring(7, spec.length() - 1));
+        if (component == null) return;
+        var pm = context.getPackageManager();
+        var service = pm.getServiceInfo(component, 0);
+        if (service.icon == 0) return;
+        preview = serviceIcon(pm.getDrawable(service.packageName, service.icon, service.applicationInfo),
+            context.getResources());
+        label = service.loadLabel(pm);
+      }
+      if (preview == null) return;
+      Object description = label == null ? null : loadedDescription.newInstance(label.toString());
+      presentation.put(iconKey(spec), new Presentation(loadedIcon.newInstance(preview, description), null));
+      icons++;
+    } catch (android.content.pm.PackageManager.NameNotFoundException | ReflectiveOperationException
+        | RuntimeException ignored) { /* Keep SystemUI's metadata when the service disappears. */ }
+  }
+
+  // Snapshot only the unmasked tile glyph. Never resize the live drawable,
+  // share callbacks with the grid or let an empty snapshot replace a usable icon.
+  static Drawable serviceIcon(Drawable original, Resources resources) {
+    Drawable glyph = independentIcon(original, resources);
+    if (glyph instanceof AdaptiveIconDrawable adaptive) {
+      Drawable mono = android.os.Build.VERSION.SDK_INT >= 33 ? adaptive.getMonochrome() : null;
+      glyph = mono != null ? mono : adaptive.getForeground();
+    }
+    if (glyph == null) return null;
+    glyph.setState(new int[]{android.R.attr.state_enabled});
+    glyph.setTintList(null);
+    glyph.jumpToCurrentState();
+    int size = Math.max(1, Math.round(24 * resources.getDisplayMetrics().density));
+    int w = glyph.getIntrinsicWidth(), h = glyph.getIntrinsicHeight();
+    if (w <= 0 || h <= 0) w = h = size;
+    float scale = (float)size / Math.max(w, h);
+    int x = (size - Math.round(w * scale)) / 2, y = (size - Math.round(h * scale)) / 2;
+    Bitmap pixels = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+    glyph.setBounds(x, y, size - x, size - y);
+    glyph.draw(new Canvas(pixels));
+    int[] row = new int[size];
+    for (int i = 0; i < size; i++) {
+      pixels.getPixels(row, 0, size, 0, i, size, 1);
+      for (int pixel : row) if ((pixel >>> 24) != 0) return new BitmapDrawable(resources, pixels);
+    }
+    return null;
   }
 
   static Drawable independentIcon(Drawable original, Resources resources) {

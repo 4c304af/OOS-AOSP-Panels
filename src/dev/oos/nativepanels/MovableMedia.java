@@ -57,9 +57,11 @@ final class MovableMedia {
         if (method.getName().equals("equals")) return p == args[0];
         if (method.getName().equals("hashCode")) return System.identityHashCode(p);
         try {
-          Object choice = method.invoke(stock, args);
-          if (!method.getName().equals("contentDuringTransition")) return choice;
-          return transitionHost(quick, full, from.invoke(args[1]), to.invoke(args[1]), choice);
+          if (method.getName().equals("contentDuringTransition")) {
+            Object fixed = transitionHost(quick, full, from.invoke(args[1]), to.invoke(args[1]), null);
+            if (fixed != null) return fixed;
+          }
+          return method.invoke(stock, args);
         } catch (InvocationTargetException failure) { throw failure.getCause(); }
       });
       return type.getConstructor(String.class, picker, Object.class)

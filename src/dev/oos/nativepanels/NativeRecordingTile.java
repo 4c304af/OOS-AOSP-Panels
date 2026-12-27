@@ -3,6 +3,7 @@ package dev.oos.nativepanels;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.drawable.Icon;
 import android.os.Handler;
 import android.os.Looper;
 import android.service.quicksettings.Tile;
@@ -58,6 +59,8 @@ public final class NativeRecordingTile extends TileService {
           tile.setLabel(label);
           tile.setContentDescription(label);
         }
+        // SystemUI can retain the previous APK's resource ID across updates.
+        tile.setIcon(Icon.createWithResource(NativeRecordingTile.this, R.drawable.ic_screenrecord));
         tile.setState(result == Tile.STATE_ACTIVE ? Tile.STATE_ACTIVE : Tile.STATE_INACTIVE);
         tile.updateTile();
         if (click || result == Tile.STATE_ACTIVE) main.postDelayed(refresh, click ? 400 : 1000);

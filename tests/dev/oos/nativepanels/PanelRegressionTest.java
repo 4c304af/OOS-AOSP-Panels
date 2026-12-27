@@ -64,6 +64,8 @@ public class PanelRegressionTest {
   }
 
   @Test public void recordingTileUsesRoundDotAndFullAospRing() {
+    assertEquals(0x7f0700b4, R.drawable.ic_screenrecord);
+    assertNotEquals(R.drawable.ic_refresh, R.drawable.ic_screenrecord);
     var icon = CombinedTileClicks.recordingMask(RuntimeEnvironment.getApplication());
     Bitmap pixels = Bitmap.createBitmap(240, 240, Bitmap.Config.ARGB_8888);
     icon.setBounds(0, 0, 240, 240);
@@ -83,6 +85,30 @@ public class PanelRegressionTest {
   }
 
   private final Context ctx = RuntimeEnvironment.getApplication();
+
+  @Test public void mediaRippleIsLocalToTheTouchedCardAndUsesTheButtonsCenter() {
+    Object node = new Object();
+    var card = new android.graphics.RectF(60, 800, 1260, 1400);
+    var button = new android.graphics.RectF(900, 1020, 1100, 1160);
+    var target = MediaRipple.target(node, card, button, 914, 1035);
+    assertSame(node, target.node());
+    assertEquals(940f, target.x(), 0f);
+    assertEquals(290f, target.y(), 0f);
+    assertEquals(1880f, target.diameter(), 0f);
+    assertNull(MediaRipple.target(node, card, button, 1290, 1035));
+    assertNull(MediaRipple.target(node, new android.graphics.RectF(), button, 0, 0));
+    assertTrue(MediaRipple.albumTag("com.android.systemui:id/album_art"));
+    assertTrue(MediaRipple.albumTag("album_art"));
+    assertFalse(MediaRipple.albumTag("com.android.systemui:id/media_carousel"));
+    assertFalse(MediaRipple.albumTag(null));
+  }
+
+  @Test public void mergedCardBoundsDoNotMoveTheRippleToTheMiddleOfThePlayer() {
+    var card = new android.graphics.RectF(20, 60, 320, 260);
+    var tap = MediaRipple.target(new Object(), card, card, 62, 180);
+    assertEquals(42f, tap.x(), 0f);
+    assertEquals(120f, tap.y(), 0f);
+  }
 
   @Test public void recordingTileKeepsItsManifestLabelWhenSystemUiHasNoMatchingResource() {
     assertEquals("", NativeRecording.tileLabel(null));

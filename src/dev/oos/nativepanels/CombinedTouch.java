@@ -18,6 +18,9 @@ final class CombinedTouch {
   private Class<?> composeView;
   private Method semantics, all, config, contains, bounds, rowAt;
   private Object click, progress, pager, scrollAxis;
+  private Object testTag;
+  private long tapTime;
+  private float tapX, tapY;
   private Method getProperty, scrollValue, scrollMax, scrollReverse, invokeValue;
   private View scrollHost;
   private long scrollGesture = -1;
@@ -64,6 +67,8 @@ final class CombinedTouch {
     progress = actions.getMethod("getSetProgress").invoke(actionKeys);
     Class<?> properties = r.type(pkg + "SemanticsProperties");
     pager = properties.getMethod("getHorizontalScrollAxisRange").invoke(properties.getField("INSTANCE").get(null));
+    try { testTag = properties.getMethod("getTestTag").invoke(properties.getField("INSTANCE").get(null)); }
+    catch (ReflectiveOperationException unavailable) { /* Media effects are optional. */ }
     try {
       scrollAxis = properties.getMethod("getVerticalScrollAxisRange").invoke(properties.getField("INSTANCE").get(null));
       getProperty = r.type(pkg + "SemanticsConfiguration").getMethod("get", r.type(pkg + "SemanticsPropertyKey"));
@@ -188,8 +193,17 @@ final class CombinedTouch {
           return hit;
         });
     r.module.hook(composeView.getDeclaredMethod("dispatchTouchEvent", MotionEvent.class)).setId("native-panels:qs-compose-input").intercept(c -> {
-      Object result = c.proceed();
       MotionEvent event = (MotionEvent)c.getArg(0);
+      if (c.getThisObject() == host) {
+        tapTime = 0;
+        if (event.getActionMasked() == MotionEvent.ACTION_UP && event.getPointerCount() == 1) {
+          host.getLocationInWindow(position);
+          tapX = position[0] + event.getX();
+          tapY = position[1] + event.getY();
+          tapTime = event.getEventTime();
+        }
+      }
+      Object result = c.proceed();
       if (event.getActionMasked() == MotionEvent.ACTION_DOWN && Boolean.TRUE.equals(result)) {
         ShadeDecor target = r.combinedQs.layout.touchOwner();
         View receiving = (View)c.getThisObject();
@@ -469,6 +483,34 @@ final class CombinedTouch {
     return false;
   }
 
-  void reset() { cancelGestures(); claims = edgePasses = 0; gesture = frameDown = -1; parentDowns = parentPasses = 0; host = null; owner = null; atControl = false; inDown = false; downs = stackPasses = clipPasses = delivered = cancelled = 0; last = "none"; lastComposeAction = -1; }
+  // Resolve the unmerged album-art tag and the actual button bounds only
+  // after SystemUI accepts a media action, never on a drag or a seek.
+  MediaRipple.Target mediaTap(ShadeDecor decor) throws ReflectiveOperationException {
+    long time = tapTime;
+    tapTime = 0;
+    if (time == 0 || android.os.SystemClock.uptimeMillis() - time > 350 || host == null
+        || !belongs(host, decor.frame) || testTag == null || getProperty == null) return null;
+    Object card = null;
+    RectF button = null;
+    for (Object node : (List<?>)all.invoke(null, semantics.invoke(host), false, true)) {
+      Object flags = config.invoke(node);
+      boolean album = (boolean)contains.invoke(flags, testTag)
+          && MediaRipple.albumTag(getProperty.invoke(flags, testTag));
+      if (!album && !(boolean)contains.invoke(flags, click)) continue;
+      RectF rect = nodeBounds(node);
+      if (!rect.contains(tapX, tapY)) continue;
+      if (album) card = node;
+      else if (button == null || rect.width() * rect.height() < button.width() * button.height()) button = rect;
+    }
+    if (card == null) return null;
+    return MediaRipple.target(card, nodeBounds(card), button, tapX, tapY);
+  }
+
+  RectF nodeBounds(Object node) throws ReflectiveOperationException {
+    Object box = bounds.invoke(node);
+    return new RectF(left.getFloat(box), top.getFloat(box), right.getFloat(box), bottom.getFloat(box));
+  }
+
+  void reset() { cancelGestures(); claims = edgePasses = 0; gesture = frameDown = -1; parentDowns = parentPasses = 0; host = null; owner = null; atControl = false; inDown = false; downs = stackPasses = clipPasses = delivered = cancelled = 0; last = "none"; lastComposeAction = -1; tapTime = 0; }
   String report() { return "QS touch: splitScroll=" + claims + " splitEdgePass=" + edgePasses + " splitLast=" + lastSplit + " range=" + initialScroll + "/" + initialMax + " parentDown=" + parentDowns + " parentPass=" + parentPasses + " downs=" + downs + " stackPass=" + stackPasses + " clipPass=" + clipPasses + " last=" + last + " composeDown=" + delivered + " cancel=" + cancelled + " composeLast=" + (lastComposeAction < 0 ? "none" : MotionEvent.actionToString(lastComposeAction) + "/" + lastComposeHandled); }
 }

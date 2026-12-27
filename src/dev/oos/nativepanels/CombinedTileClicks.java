@@ -72,24 +72,38 @@ final class CombinedTileClicks {
 
   static String gridDrawable(String spec, int state) {
     if ("rotation".equals(spec)) return rotationDrawable(state);
+    return recorderDrawable(spec, state);
+  }
+
+  // Use the exact Icon.Resource from ScreenRecordModule's editor config in both
+  // places. The OOS backend has its own camera glyph, including service aliases.
+  private static final String RECORD_DOT = "qs_screen_record_icon_off";
+
+  static String recorderDrawable(String spec, int state) {
     if ("custom(dev.oos.nativepanels/.NativeRecordingTile)".equals(spec)
         || "custom(dev.oos.nativepanels/dev.oos.nativepanels.NativeRecordingTile)".equals(spec))
-      return "vd_screenrecord"; // Static round centre, including while recording.
+      return RECORD_DOT;
     if (recorderSpec(spec))
       return state == 0 ? "status_bar_qs_screenrecord_disable" : "status_bar_qs_screenrecord_full_record";
     return null;
   }
 
-  // SystemUI's animated vector starts with a square and occupies only
-  // ~16/24dp. The manifest vector is AOSP's round 20/24dp screen recorder.
-  // Feed the unpadded drawable to the grid, leaving the active tint to QS.
+  // Fallback for ROMs missing the SystemUI resource. A running host can
+  // still have the old R class while the installed module has been updated.
   static Drawable recordingMask(Context context) {
-    Drawable glyph = ShelfIcon.resources(context)
-        .getDrawable(R.drawable.ic_screenrecord, context.getTheme()).mutate();
+    Resources res = ShelfIcon.resources(context);
+    int id = res.getIdentifier("ic_screenrecord", "drawable", BuildConfig.APPLICATION_ID);
+    Drawable glyph = res.getDrawable(id, context.getTheme()).mutate();
     // colorControlNormal can include a disabled-state alpha. QS supplies
     // the tile tint itself, so keep the source mask fully opaque.
     glyph.setTintList(null);
     return glyph;
+  }
+
+  private static Method resourceIcon(PanelRuntime runtime) {
+    try {
+      return runtime.type("com.android.systemui.qs.tileimpl.QSTileImpl$ResourceIcon").getMethod("get", int.class);
+    } catch (ReflectiveOperationException | LinkageError absent) { return null; }
   }
 
   private static Object recorderGlyph(PanelRuntime runtime, Context context) {
@@ -105,6 +119,7 @@ final class CombinedTileClicks {
     Method copy = state.getMethod("copy");
     Method load = r.type("com.android.systemui.qs.tileimpl.QSTileImpl").getDeclaredMethod(
         "maybeLoadResourceIcon", int.class, android.content.Context.class);
+    Method resourceIcon = resourceIcon(r);
     Method mapper = r.type("com.android.systemui.qs.panels.ui.viewmodel.TileUiStateKt").getMethod("toIconProvider", state);
     r.module.hook(mapper).setId("native-panels:rotation-icon").intercept(c -> {
       Object original = c.getArg(0);
@@ -113,12 +128,12 @@ final class CombinedTileClicks {
       ShadeDecor owner = r.combinedQs.layout.hapticOwner();
       if (owner == null) return c.proceed();
       android.content.Context ctx = owner.frame.getContext();
-      Object replacement = resource.equals("vd_screenrecord") ? recorderGlyph(r, ctx) : null;
-      if (replacement == null) {
-        int id = ctx.getResources().getIdentifier(resource, "drawable", Protocol.TARGET);
-        if (id == 0) return c.proceed();
-        replacement = load.invoke(null, id, ctx);
-      }
+      int id = ctx.getResources().getIdentifier(resource, "drawable", Protocol.TARGET);
+      Object replacement = null;
+      if (id != 0) {
+        replacement = RECORD_DOT.equals(resource) && resourceIcon != null
+            ? resourceIcon.invoke(null, id) : load.invoke(null, id, ctx);
+      } else if (RECORD_DOT.equals(resource)) replacement = recorderGlyph(r, ctx);
       if (replacement == null) return c.proceed();
       Object forGrid = copy.invoke(original);
       icon.set(forGrid, replacement);

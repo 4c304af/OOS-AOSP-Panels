@@ -27,6 +27,7 @@ final class CombinedMedia {
   private volatile boolean transportReady;
   private int restoredActions;
   private final TransportCache transport = new TransportCache();
+  private final MediaRipple ripple;
   private Field userEntries;
   private Class<?> listenerType;
   private Method getState, setState, getEntries, getValue, getId, getToken, isPlaying,
@@ -71,7 +72,11 @@ final class CombinedMedia {
     public void remove(Object id, Object data) throws Exception { remove.invoke(repository, id, data); }
   };
 
-  CombinedMedia(PanelRuntime runtime, ShadeLayout layout) { this.runtime = runtime; this.layout = layout; }
+  CombinedMedia(PanelRuntime runtime, ShadeLayout layout) {
+    this.runtime = runtime;
+    this.layout = layout;
+    ripple = new MediaRipple(layout);
+  }
 
   void install(Class<?> composer) throws Exception {
     Class<?> vm = runtime.type("com.android.systemui.qs.composefragment.viewmodel.QSFragmentComposeViewModel");
@@ -202,6 +207,8 @@ final class CombinedMedia {
         .getDeclaredMethod("invoke")); } catch (ReflectiveOperationException e) { layout.warn(e); }
     try { installTransportGlyph(); }
     catch (ReflectiveOperationException unavailable) { layout.warn(unavailable); }
+    try { ripple.install(runtime); }
+    catch (ReflectiveOperationException | RuntimeException | LinkageError unavailable) { /* Optional on older ROMs. */ }
     try { new MediaCarouselCorners(layout::hapticOwner).install(runtime, layout, renderer, composer); }
     catch (ReflectiveOperationException unavailable) { layout.warn(unavailable); }
     try { new MediaMetadataText(() -> repository).install(runtime); }
@@ -259,10 +266,13 @@ final class CombinedMedia {
     Class<?> click = runtime.type("kotlin.jvm.functions.Function0");
     Method convert = runtime.type(MEDIA + "remedia.domain.interactor.MediaInteractorImpl")
         .getDeclaredMethod("getMediaActionModel", action, Integer.class);
-    Method extra = action.getMethod("getMediaActionEx");
-    Method source = extra.getReturnType().getMethod("getIcon");
-    Method drawable = action.getMethod("getIcon");
-    Method fallback = extra.getReturnType().getMethod("getIconForAod");
+    Class<?> extension = action.getMethod("getMediaActionEx").getReturnType();
+    Accessor extra = accessor(action, "mediaActionEx", "getMediaActionEx");
+    Accessor source = accessor(extension, "icon", "getIcon");
+    Accessor drawable = accessor(action, "icon", "getIcon");
+    Accessor callbackOf = accessor(action, "action", "getAction");
+    Accessor labelOf = accessor(action, "contentDescription", "getContentDescription");
+    Method fallback = extension.getMethod("getIconForAod");
     Method modelIcon = modelAction.getMethod("getIcon");
     Method modelClick = modelAction.getMethod("getOnClick");
     Method modelId = modelAction.getMethod("getId");
@@ -277,18 +287,26 @@ final class CombinedMedia {
           if (context == null) return chain.proceed();
           Object original = chain.getArg(0);
           if (original == null) return chain.proceed();
-          Object ext = extra.invoke(original);
-          Icon vendor = ext == null ? null : (Icon)source.invoke(ext);
-          if (vendor == null || vendor.getType() != Icon.TYPE_RESOURCE
-              || !context.getPackageName().equals(vendor.getResPackage())) return chain.proceed();
+          Object ext = extra.read(original);
+          Icon vendor = ext == null ? null : (Icon)source.read(ext);
+          int resource = vendor != null && vendor.getType() == Icon.TYPE_RESOURCE
+              && context.getPackageName().equals(vendor.getResPackage()) ? vendor.getResId() : 0;
+          Object nativeIcon = drawable.read(original);
+          if (nativeIcon == null && resource == 0) return chain.proceed();
           Object id = chain.getArg(1);
-          Object callback = actions.callback.invoke(original);
-          Object nativeIcon = drawable.invoke(original);
-          String text = Objects.toString(actions.description.invoke(original), null);
-          Object prior = transport.find(original, id, callback, nativeIcon, vendor.getResId(), text);
+          Object callback = callbackOf.read(original);
+          String text = Objects.toString(labelOf.read(original), null);
+          Object prior = transport.find(original, id, callback, nativeIcon, resource, text);
           if (prior != null) return prior;
-          int glyph = transportGlyph(context, vendor);
-          if (glyph == 0) return chain.proceed();
+          int glyph = resource == 0 ? 0 : transportGlyph(context, vendor);
+          if (glyph == 0) {
+            // Custom actions (like, lyrics, etc.) also construct new click lambdas.
+            // Keep their own artwork and behaviour, including a disabled action.
+            Object result = chain.proceed();
+            if (context == mediaContext && nativeIcon != null && modelAction.isInstance(result))
+              transport.put(original, id, callback, nativeIcon, resource, text, result);
+            return result;
+          }
           Object input = original;
           if (nativeIcon == null) {
             // Preserve OOS's Runnable, metadata and the shared lockscreen MediaAction.
@@ -305,15 +323,27 @@ final class CombinedMedia {
             Object replacement = resourceIcon.newInstance(glyph, label);
             Object converted = copy.invoke(result, modelId.invoke(result), replacement, modelClick.invoke(result));
             if (context == mediaContext)
-              transport.put(original, id, callback, nativeIcon, vendor.getResId(), text, converted);
+              transport.put(original, id, callback, nativeIcon, resource, text, converted);
             if (input != original) restoredActions++;
             return converted;
           } catch (ReflectiveOperationException | RuntimeException unsupported) { return result; }
         });
     transportReady = true;
     Class<?> session = runtime.type(MEDIA + "remedia.domain.interactor.MediaInteractorImpl$toMediaSessionModel$1");
-    for (String name : new String[]{"getPlayPauseAction", "getLeftAction", "getRightAction"})
+    for (String name : new String[]{"getPlayPauseAction", "getLeftAction", "getRightAction", "getAdditionalActions"})
       runtime.module.deoptimize(session.getDeclaredMethod(name));
+  }
+
+  // The 17.0.2 data-class getters read these fields verbatim. Avoid five
+  // reflective varargs calls per button on the hot path. Keep the getters for
+  // builds with renamed fields and never cache the mutable values themselves.
+  @FunctionalInterface interface Accessor { Object read(Object owner) throws ReflectiveOperationException; }
+
+  static Accessor accessor(Class<?> type, String name, String getterName) throws NoSuchMethodException {
+    Method getter = type.getMethod(getterName);
+    Field field = Reflect.optionalField(type, name);
+    if (field != null && field.getType() == getter.getReturnType()) return field::get;
+    return owner -> getter.invoke(owner);
   }
 
   // The session getters call getMediaActionModel even for unchanged buttons. Its native
@@ -482,6 +512,7 @@ final class CombinedMedia {
   }
 
   void stop() {
+    ripple.clear();
     main.removeCallbacks(refresh);
     listening = false;
     Object oldListener = listener;
@@ -511,6 +542,6 @@ final class CombinedMedia {
         + " nativeRendered=" + rendered + " scenes=" + state
         + " movable=" + (movablePlayer && currentScenes == Scenes.SHARED)
         + " transport=" + transportReady + " restoredActions=" + restoredActions
-        + " reusedActions=" + transport.hits() + "\n" + frames.report();
+        + " reusedActions=" + transport.hits() + " ripple=" + ripple.report() + "\n" + frames.report();
   }
 }

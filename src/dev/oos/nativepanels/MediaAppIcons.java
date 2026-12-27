@@ -43,7 +43,8 @@ final class MediaAppIcons {
         });
     runtime.module.hook(draw).setId("native-panels:media-app-icon-colors")
         .setExceptionMode(XposedInterface.ExceptionMode.PROTECTIVE).intercept(chain -> {
-          if (!isFullColor(chain.getArg(0)) || layout.compositionOwner(chain.getArg(3)) == null)
+          if (!loaded.isInstance(chain.getArg(0)) || !isFullColor(chain.getArg(0))
+              || layout.compositionOwner(chain.getArg(3)) == null)
             return chain.proceed();
           return chain.proceed(withoutTint(chain.getArgs().toArray(), unspecified));
         });
@@ -61,9 +62,10 @@ final class MediaAppIcons {
   }
 
   synchronized boolean isFullColor(Object icon) {
+    if (icon == null || fullColor.isEmpty()) return false;
     drain();
     Object current = repository.get();
-    if (current == null || icon == null) return false;
+    if (current == null) return false;
     WeakReference<Object> owner = fullColor.get(new IdentityKey(icon, null));
     return owner != null && owner.get() == current;
   }

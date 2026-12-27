@@ -8,6 +8,9 @@ import android.graphics.ColorFilter;
 import android.graphics.PixelFormat;
 import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.AdaptiveIconDrawable;
+import android.graphics.drawable.BitmapDrawable;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.view.View;
 import java.util.List;
@@ -81,6 +84,51 @@ public class CombinedEditorTilesTest {
     Data result = (Data)editor().presentPlatform(List.of(item), catalog).get(0);
     assertSame(item.icon, result.icon);
     assertEquals("画面ロック", result.label);
+  }
+
+  @Test public void customTileUsesLiveGlyphAndRetainsItsProviderBadgeAndIdentity() throws Exception {
+    String spec = "custom(com.example/com.example.CalculatorTile)";
+    Data item = custom(spec, "電卓");
+    Object liveIcon = new Object();
+    var catalog = new CombinedEditorTiles.Catalog(Set.of(), Set.of(spec),
+        Map.of("custom(com.example/.CalculatorTile)", new CombinedEditorTiles.Presentation(liveIcon, null)));
+    Data preview = (Data)editor().presentCustom(List.of(item), List.of(), catalog).get(0);
+    assertSame(liveIcon, preview.icon);
+    assertSame(item.appIcon, preview.appIcon);
+    assertSame(item.appName, preview.appName);
+    assertSame(item.spec, preview.spec);
+    assertSame(item.category, preview.category);
+    assertSame(item.label, preview.label);
+    assertNotSame(liveIcon, item.icon);
+    assertEquals("custom(com.other/.CalculatorTile)", CombinedEditorTiles.iconKey("custom(com.other/.CalculatorTile)"));
+    assertEquals("screenrecord", CombinedEditorTiles.iconKey("screenrecord"));
+  }
+
+  @Test public void adaptiveServiceArtKeepsAllFourCornersAndEmptyMasksFallBack() {
+    var resources = RuntimeEnvironment.getApplication().getResources();
+    var glyph = new ColorDrawable(Color.BLACK);
+    var adaptive = new AdaptiveIconDrawable(new ColorDrawable(Color.WHITE), glyph);
+    adaptive.setBounds(2, 4, 44, 46);
+    Rect original = new Rect(glyph.getBounds());
+    var preview = (BitmapDrawable)CombinedEditorTiles.serviceIcon(adaptive, resources);
+    assertNotNull(preview);
+    var image = preview.getBitmap();
+    for (int x : new int[]{0, image.getWidth()-1})
+      for (int y : new int[]{0, image.getHeight()-1}) assertEquals(Color.BLACK, image.getPixel(x,y));
+    assertEquals(original, glyph.getBounds());
+    assertNull(CombinedEditorTiles.serviceIcon(new ColorDrawable(Color.TRANSPARENT), resources));
+    assertNull(CombinedEditorTiles.serviceIcon(null, resources));
+  }
+
+  @Test public void rectangularTileArtworkIsCenteredAndPreservesAspectRatio() {
+    var resources = RuntimeEnvironment.getApplication().getResources();
+    var glyph = new GradientDrawable();
+    glyph.setSize(32, 16);
+    glyph.setColor(Color.RED);
+    var image = ((BitmapDrawable)CombinedEditorTiles.serviceIcon(glyph, resources)).getBitmap();
+    assertEquals(0, image.getPixel(image.getWidth()/2, 0));
+    assertEquals(Color.RED, image.getPixel(0, image.getHeight()/2));
+    assertEquals(Color.RED, image.getPixel(image.getWidth()-1, image.getHeight()/2));
   }
 
   @Test public void adaptiveToneServiceCannotDuplicateTheSelectedNativePlatformTile() throws Exception {

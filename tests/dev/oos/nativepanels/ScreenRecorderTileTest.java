@@ -8,12 +8,15 @@ public class ScreenRecorderTileTest {
   private static final String PLATFORM = "com.oplus.systemui.qs.tiles.ScreenRecorderTile";
   private static final String SERVICE = "com.android.systemui.qs.external.CustomTile";
 
-  @Test public void recorderUsesStaticRoundFallbackAndLeavesOosResourcesAlone() {
+  @Test public void gridAndEditorUseTheSystemRecorderDotAndSeparateOosCamera() {
     String nativeTile = "custom(dev.oos.nativepanels/.NativeRecordingTile)";
     assertFalse(CombinedTileClicks.recorderSpec(nativeTile));
-    assertEquals("vd_screenrecord", CombinedTileClicks.gridDrawable(nativeTile, 1));
-    assertEquals("vd_screenrecord", CombinedTileClicks.gridDrawable(
+    assertEquals("qs_screen_record_icon_off", CombinedTileClicks.recorderDrawable(nativeTile, 1));
+    assertEquals("qs_screen_record_icon_off", CombinedTileClicks.gridDrawable(nativeTile, 1));
+    assertEquals("qs_screen_record_icon_off", CombinedTileClicks.gridDrawable(
         "custom(dev.oos.nativepanels/dev.oos.nativepanels.NativeRecordingTile)", 2));
+    assertEquals("status_bar_qs_screenrecord_full_record", CombinedTileClicks.recorderDrawable("screenrecord", 1));
+    assertNull(CombinedTileClicks.recorderDrawable("rotation", 1));
     assertEquals("status_bar_qs_screenrecord_full_record", CombinedTileClicks.gridDrawable("screenrecord", 2));
     assertEquals("status_bar_qs_screenrecord_disable", CombinedTileClicks.gridDrawable("screenrecord", 0));
     assertNull(CombinedTileClicks.gridDrawable("custom(com.other/.NativeRecordingTile)", 1));
@@ -28,6 +31,8 @@ public class ScreenRecorderTileTest {
         "com.coloros.screenrecorder/.services.QuickPanelService",
         "com.coloros.screenrecorder/com.coloros.screenrecorder.services.QuickPanelService"}) {
       assertTrue(CombinedTileClicks.recorderBackend("custom(" + component + ")", SERVICE));
+      assertEquals("status_bar_qs_screenrecord_full_record",
+          CombinedTileClicks.recorderDrawable("custom(" + component + ")", 1));
     }
     assertFalse(CombinedTileClicks.recorderBackend("screenrecord", "com.android.systemui.qs.tiles.ScreenRecordTile"));
     assertFalse(CombinedTileClicks.recorderBackend("screenrecord", SERVICE));
