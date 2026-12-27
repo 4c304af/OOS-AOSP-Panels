@@ -500,10 +500,6 @@ public final class MainActivity extends AppCompatActivity {
     if (options.length > 0) {
       LinearLayout children = column();
       body.addView(children, new LinearLayout.LayoutParams(-1, -2));
-      var divider = new com.google.android.material.divider.MaterialDivider(this);
-      divider.setDividerInsetStart(dp(64));
-      divider.setDividerInsetEnd(dp(16));
-      children.addView(divider);
       for (Option option : options)
         addFeatureRow(children, option.key(), option.title(), 0, option.icon(), true);
       groups.add(new ExpandableSettings(children, preferenceKey(key), true));
