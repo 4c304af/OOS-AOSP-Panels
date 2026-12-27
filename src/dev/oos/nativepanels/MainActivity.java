@@ -264,7 +264,7 @@ public final class MainActivity extends AppCompatActivity {
     LinearLayout page = page();
     LinearLayout top = row();
     boolean ci = "ci".equals(BuildConfig.BUILD_TYPE);
-    MaterialTextView title = new MaterialTextView(this);
+    HomeTitle title = new HomeTitle(this);
     title.setTextSize(26);
     title.setLineSpacing(0, 1f);
     // Let the version wrap as a unit with its badge when the toolbar is narrow.
@@ -280,7 +280,7 @@ public final class MainActivity extends AppCompatActivity {
         start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
     if (ci) heading.setSpan(new CiBadge(title), end + 1, heading.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
     title.setTag("home_title");
-    title.setText(heading);
+    title.bind(heading, start, end);
     title.setContentDescription(getTitle() + " " + getString(R.string.installed_version, version)
         + (ci ? " CI" : ""));
     title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
