@@ -19,6 +19,8 @@
 | System and home screen | Android permission dialogs, Bluetooth device details, keyboard picker and home screen icon shapes. Icon packs follow the system color palette and light or dark mode |
 | Module settings | Check feature status in Diagnostics. Back up or restore switches and the home screen icon shape under About |
 
+Choose a home screen icon shape, then turn on “Also apply to system icons” to use it on splash screens that follow the Android icon mask. Restart your phone after first granting System Framework access in LSPosed. Apps that draw their own splash screen may look unchanged. Turn off the option before removing the module or revoking the scope.
+
 ## License
 
 The project's original code is licensed under the [GNU General Public License, version 3 only](LICENSE) (`GPL-3.0-only`). If you distribute a modified APK, you must provide recipients with the complete corresponding source code for that version under GPLv3. For stable builds, download “Source code” from the same GitHub release. For test builds, follow the commit linked from the corresponding Actions run. Third-party components and assets retain their respective licenses.

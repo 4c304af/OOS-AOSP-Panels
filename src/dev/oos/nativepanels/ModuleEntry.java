@@ -15,10 +15,18 @@ import java.util.Set;
 public final class ModuleEntry extends XposedModule {
   private final Set<String> installed = new HashSet<>();
   private PanelRuntime runtime;
+  private volatile boolean systemServer;
+
+  @Override
+  public void onSystemServerStarting(XposedModuleInterface.SystemServerStartingParam p) {
+    systemServer = true;
+    installPart("system-icon-mask", () -> OptionalHostHooks.systemServer(this, p.getClassLoader()));
+  }
 
   // PackageReady supplies the final AppComponentFactory class loader before Application creation.
   @Override
   public void onPackageReady(XposedModuleInterface.PackageReadyParam p) {
+    if (systemServer) return;
     if (Protocol.TARGET.equals(p.getPackageName())) install(p.getClassLoader());
     else OptionalHostHooks.install(this, p.getPackageName(), p.getClassLoader());
   }

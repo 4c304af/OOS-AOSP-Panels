@@ -23,9 +23,17 @@ enum LauncherIconShape {
     return parse(CombinedQsSettings.settings(context).getString(CombinedQsSettings.LAUNCHER_SHAPE, null));
   }
 
+  String cacheKey() {
+    return switch (this) {
+      case COOKIE_4, COOKIE_7, ARCH, GHOSTISH -> name() + "_contour";
+      default -> name();
+    };
+  }
+
   boolean save(Context context) {
-    if (!CombinedQsSettings.settings(context).edit()
-        .putString(CombinedQsSettings.LAUNCHER_SHAPE, name()).commit()) return false;
+    var edit = CombinedQsSettings.settings(context).edit().putString(CombinedQsSettings.LAUNCHER_SHAPE, name());
+    if (this == SYSTEM) edit.putBoolean(CombinedQsSettings.SYSTEM_ICON_MASK, false);
+    if (!edit.commit()) return false;
     context.getContentResolver().notifyChange(CombinedQsSettings.LAUNCHER_URI, null);
     return true;
   }
@@ -57,8 +65,10 @@ enum LauncherIconShape {
           case GHOSTISH -> MaterialShapes.GHOSTISH;
           default -> throw new AssertionError(this);
         });
-        RectF bounds = new RectF();
-        path.computeBounds(bounds, true);
+        // computeBounds includes off-curve control points and shrinks some cookie shapes.
+        float[] points = path.approximate(.00025f);
+        RectF bounds = new RectF(points[1], points[2], points[1], points[2]);
+        for (int i = 4; i < points.length; i += 3) bounds.union(points[i], points[i + 1]);
         Matrix fit = new Matrix();
         fit.setRectToRect(bounds, new RectF(0, 0, SIZE, SIZE), Matrix.ScaleToFit.CENTER);
         path.transform(fit);

@@ -67,6 +67,10 @@ final class SettingsBackup {
         } else throw new IOException("Unknown preference");
       }
       json.endObject();
+      // A v1 backup made before framework masks only opted in to the launcher.
+      if (!copy.containsKey(CombinedQsSettings.SYSTEM_ICON_MASK)
+          || LauncherIconShape.SYSTEM.name().equals(copy.getString(SHAPE)))
+        copy.putBoolean(CombinedQsSettings.SYSTEM_ICON_MASK, false);
       if (!version || copy.size() != SettingsPublisher.KEYS.size() + Protocol.KEYS.length + 1
           || json.peek() != JsonToken.END_DOCUMENT) throw new IOException("Incomplete backup");
       return copy;

@@ -231,6 +231,7 @@ class OptionalSettingsScope {
   }
 
   void restart() {
+    if (restarter == null) return;
     refresh();
     if (state.canRestart()) startRestart();
   }

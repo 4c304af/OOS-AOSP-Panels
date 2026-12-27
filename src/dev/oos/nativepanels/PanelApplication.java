@@ -8,7 +8,7 @@ public final class PanelApplication extends Application {
   private SettingsPublisher publisher;
   private PermissionDialogScope permissionScope;
   private BluetoothDetailsScope bluetoothDetailsScope;
-  private OptionalSettingsScope launcherScope, screenshotScope;
+  private OptionalSettingsScope launcherScope, screenshotScope, frameworkScope;
 
   @Override public void onCreate() {
     super.onCreate();
@@ -29,6 +29,16 @@ public final class PanelApplication extends Application {
   }
 
   ScopeServiceConnection scopeService() { return scopeService; }
+
+  OptionalSettingsScope frameworkScope() {
+    if (frameworkScope == null) {
+      // LSPosed names its System Framework row "system". Applying this grant needs a device reboot.
+      frameworkScope = new OptionalSettingsScope(this, CombinedQsSettings.SYSTEM_ICON_MASK,
+          java.util.List.of("system"), null, false);
+      frameworkScope.connect();
+    }
+    return frameworkScope;
+  }
 
   OptionalSettingsScope launcherScope() {
     if (launcherScope == null) {

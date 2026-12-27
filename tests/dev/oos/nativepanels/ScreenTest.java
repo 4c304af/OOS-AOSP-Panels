@@ -936,7 +936,7 @@ public class ScreenTest {
   private void assertHomeSwitches(View decor) {
     String[] settings = {"combined_qs", CombinedQsSettings.HOME_BATTERY,
         CombinedQsSettings.PERMISSION_DIALOG, CombinedQsSettings.BLUETOOTH_DETAILS,
-        CombinedQsSettings.LAUNCHER_ICONS, CombinedQsSettings.SCREENSHOT,
+        CombinedQsSettings.LAUNCHER_ICONS, CombinedQsSettings.SYSTEM_ICON_MASK, CombinedQsSettings.SCREENSHOT,
         CombinedQsSettings.HIDE_MIND_SPACE, CombinedQsSettings.SHOW_DELETE};
     for (String key : Protocol.KEYS) assertTrue(key, decor.findViewWithTag(key) instanceof MaterialSwitch);
     for (String key : settings) assertTrue(key, decor.findViewWithTag(key) instanceof MaterialSwitch);

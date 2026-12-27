@@ -87,6 +87,19 @@ public class SettingsBackupTest {
     assertThrows(IOException.class, () -> parse(old.replace("notification_cards\":true", "notification_cards\":123")));
   }
 
+  @Test public void oldBackupNeverGrantsFrameworkMaskAndNewBackupCanRestoreIt() throws Exception {
+    String json = document();
+    String key = CombinedQsSettings.SYSTEM_ICON_MASK;
+    String old = json.replace("\"" + key + "\": false,", "");
+    assertNotEquals(json, old);
+    assertFalse(parse(old).getBoolean(key, true));
+    assertTrue(CombinedQsSettings.setEnabled(app, key, true));
+    assertTrue(parse(document()).getBoolean(key));
+    assertTrue(SettingsBackup.saveLocal(app, parse(old)));
+    assertFalse(CombinedQsSettings.enabled(app, key));
+    assertEquals(LauncherIconShape.CIRCLE, LauncherIconShape.read(app));
+  }
+
   @Test public void rejectsInvalidBackupsBeforeOverwritingAnything() throws Exception {
     String json = document();
     for (String broken : new String[]{"{}", json + "{}", json.replace("CIRCLE", "TRIANGLE"),

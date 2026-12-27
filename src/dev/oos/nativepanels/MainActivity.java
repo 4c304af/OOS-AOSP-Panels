@@ -92,7 +92,9 @@ public final class MainActivity extends AppCompatActivity {
   private final BluetoothDetailsScope.Observer bluetoothScopeObserver = this::updateBluetoothScope;
   private MaterialTextView bluetoothScopeStatus;
   private MaterialButton bluetoothScopeRetry;
-  private OptionalSettingsScope launcherScope, screenshotScope;
+  private OptionalSettingsScope launcherScope, screenshotScope, frameworkScope;
+  private final OptionalSettingsScope.Observer frameworkScopeObserver = this::updateFrameworkScope;
+  private final Runnable recheckMask = () -> updateFrameworkScope(frameworkScope.state());
   private final OptionalSettingsScope.Observer screenshotScopeObserver = state -> updateHostScope(state, true);
   private final OptionalSettingsScope.Observer launcherScopeObserver = state -> updateHostScope(state, false);
 
@@ -114,6 +116,7 @@ public final class MainActivity extends AppCompatActivity {
     permissionScope = ((PanelApplication)getApplication()).permissionScope();
     bluetoothDetailsScope = ((PanelApplication)getApplication()).bluetoothDetailsScope();
     launcherScope = ((PanelApplication)getApplication()).launcherScope();
+    frameworkScope = ((PanelApplication)getApplication()).frameworkScope();
     screenshotScope = ((PanelApplication)getApplication()).screenshotScope();
     WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
     getWindow().setStatusBarColor(Color.TRANSPARENT);
@@ -162,6 +165,7 @@ public final class MainActivity extends AppCompatActivity {
     permissionScope.refresh();
     bluetoothDetailsScope.refresh();
     launcherScope.refresh();
+    frameworkScope.refresh();
     screenshotScope.refresh();
     request("status", null, false);
   }
@@ -207,12 +211,15 @@ public final class MainActivity extends AppCompatActivity {
     permissionScope.observe(permissionScopeObserver);
     bluetoothDetailsScope.observe(bluetoothScopeObserver);
     launcherScope.observe(launcherScopeObserver);
+    frameworkScope.observe(frameworkScopeObserver);
     screenshotScope.observe(screenshotScopeObserver);
   }
 
   @Override protected void onStop() {
     permissionScope.removeObserver(permissionScopeObserver);
     launcherScope.removeObserver(launcherScopeObserver);
+    frameworkScope.removeObserver(frameworkScopeObserver);
+    handler.removeCallbacks(recheckMask);
     screenshotScope.removeObserver(screenshotScopeObserver);
     bluetoothDetailsScope.removeObserver(bluetoothScopeObserver);
     super.onStop();
@@ -405,6 +412,7 @@ public final class MainActivity extends AppCompatActivity {
     updatePermissionScope(permissionScope.state());
     updateBluetoothScope(bluetoothDetailsScope.state());
     updateHostScope(launcherScope.state(), false);
+    updateFrameworkScope(frameworkScope.state());
     updateHostScope(screenshotScope.state(), true);
     updateState();
   }
@@ -610,6 +618,9 @@ public final class MainActivity extends AppCompatActivity {
       if (selected == LauncherIconShape.read(this)) return;
       if (selected.save(this)) {
         update.run();
+        updateState(true);
+        frameworkScope.refresh();
+        recheckMaskAfterChange();
         launcherScope.request();
       } else Snackbar.make(scroll, R.string.combined_save_failed, Snackbar.LENGTH_LONG).show();
     });
@@ -619,6 +630,12 @@ public final class MainActivity extends AppCompatActivity {
     });
     ripple(line);
     body.addView(line);
+    LinearLayout global = column();
+    addFeatureRow(global, CombinedQsSettings.SYSTEM_ICON_MASK, R.string.system_icon_mask, 0,
+        R.drawable.ic_baseline_devices_24, true);
+    addScopeControls(global, "framework");
+    body.addView(global, new LinearLayout.LayoutParams(-1, -2));
+    groups.add(new ExpandableSettings(global, CombinedQsSettings.LAUNCHER_SHAPE, true));
   }
 
   private Drawable shapePreview(LauncherIconShape shape) {
@@ -717,10 +734,41 @@ public final class MainActivity extends AppCompatActivity {
     } else if (CombinedQsSettings.PERMISSION_DIALOG.equals(key)) permissionScope.request();
     else if (CombinedQsSettings.BLUETOOTH_DETAILS.equals(key)) bluetoothDetailsScope.request();
     else if (CombinedQsSettings.LAUNCHER_ICONS.equals(key)) launcherScope.request();
-    else if (CombinedQsSettings.SCREENSHOT.equals(key)) {
+    else if (CombinedQsSettings.SYSTEM_ICON_MASK.equals(key)) {
+      frameworkScope.request();
+      recheckMaskAfterChange();
+    } else if (CombinedQsSettings.SCREENSHOT.equals(key)) {
       updateState(true);
       screenshotScope.request();
     }
+  }
+
+  private void recheckMaskAfterChange() {
+    handler.removeCallbacks(recheckMask);
+    if (CombinedQsSettings.enabled(this, CombinedQsSettings.SYSTEM_ICON_MASK))
+      handler.postDelayed(recheckMask, 1500);
+  }
+
+  private boolean frameworkMaskApplied() {
+    return SystemIconMask.matches(this, SystemIconMask.pathData(LauncherIconShape.read(this)));
+  }
+
+  private void updateFrameworkScope(OptionalSettingsScope.State state) {
+    MaterialTextView status = scroll.findViewWithTag("framework_scope_status");
+    if (status == null) return;
+    MaterialButton retry = scroll.findViewWithTag("framework_scope_retry");
+    int message = switch (state) {
+      case OFF -> 0;
+      case CONNECTING -> R.string.permission_scope_connecting;
+      case REQUESTING -> R.string.framework_scope_requesting;
+      case ADDED, READY -> frameworkMaskApplied() ? 0 : R.string.framework_scope_reboot;
+      default -> R.string.framework_scope_setup;
+    };
+    status.setVisibility(message == 0 ? View.GONE : View.VISIBLE);
+    if (message != 0) status.setText(message);
+    retry.setText(R.string.permission_scope_retry);
+    retry.setVisibility(message == R.string.framework_scope_setup ? View.VISIBLE : View.GONE);
+    retry.setOnClickListener(v -> frameworkScope.request());
   }
 
   private void updateHostScope(OptionalSettingsScope.State state, boolean screenshot) {
@@ -860,6 +908,13 @@ public final class MainActivity extends AppCompatActivity {
         ? LauncherIconShape.read(this) != LauncherIconShape.SYSTEM : CombinedQsSettings.enabled(this, key);
     if (!enabled || (CombinedQsSettings.screenshotOption(key)
         && !CombinedQsSettings.enabled(this, CombinedQsSettings.SCREENSHOT))) return R.string.disabled_label;
+    if (CombinedQsSettings.SYSTEM_ICON_MASK.equals(key)) {
+      return switch (frameworkScope.state()) {
+        case ADDED, READY -> frameworkMaskApplied() ? R.string.state_active : R.string.state_restart;
+        case MISSING, FAILED -> R.string.state_setup;
+        default -> R.string.state_unknown;
+      };
+    }
     OptionalSettingsScope.State scope = switch (key) {
       case CombinedQsSettings.PERMISSION_DIALOG -> permissionScope.state();
       case CombinedQsSettings.BLUETOOTH_DETAILS -> bluetoothDetailsScope.state();
@@ -1182,6 +1237,7 @@ public final class MainActivity extends AppCompatActivity {
                 permissionScope.refresh();
                 bluetoothDetailsScope.refresh();
                 launcherScope.refresh();
+                frameworkScope.refresh();
                 screenshotScope.refresh();
                 showHome();
                 request("status", null, false);
@@ -1237,7 +1293,10 @@ public final class MainActivity extends AppCompatActivity {
     for (SettingRow item : settings) {
       String key = item.key();
       MaterialSwitch toggle = item.toggle();
-      if (CombinedQsSettings.screenshotOption(key)) {
+      if (CombinedQsSettings.SYSTEM_ICON_MASK.equals(key)) {
+        item.setEnabled(LauncherIconShape.read(this) != LauncherIconShape.SYSTEM);
+        toggle.setChecked(CombinedQsSettings.enabled(this, key));
+      } else if (CombinedQsSettings.screenshotOption(key)) {
         item.setEnabled(CombinedQsSettings.enabled(this, CombinedQsSettings.SCREENSHOT));
         toggle.setChecked(CombinedQsSettings.enabled(this, key));
       } else if ("combined_qs".equals(key) || CombinedQsSettings.standalone(key)) {

@@ -182,6 +182,10 @@
     <string name="launcher_icons">アイコンパックの配色を更新</string>
     <string name="launcher_icons_desc">配色やダークモードの変更を個別指定のアイコンにも反映</string>
     <string name="launcher_shape">ホーム画面のアイコンの形</string>
+    <string name="system_icon_mask">システムアイコンにも適用</string>
+    <string name="framework_scope_requesting">LSPosed のスコープ要求で「システムフレームワーク」を許可してください。</string>
+    <string name="framework_scope_setup">「設定を続ける」をタップするか、LSPosed で「システムフレームワーク」を選択し、端末を再起動してください。</string>
+    <string name="framework_scope_reboot">初めて「システムフレームワーク」を許可した後は、端末を再起動してください。</string>
     <string name="shape_title">形状</string>
     <string name="shape_default">標準</string>
     <string name="shape_save">保存</string>

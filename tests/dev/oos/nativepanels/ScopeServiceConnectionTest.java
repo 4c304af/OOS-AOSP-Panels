@@ -75,7 +75,7 @@ public class ScopeServiceConnectionTest {
         CombinedQsSettings.SHOW_DELETE, false, CombinedQsSettings.QUERY, false,
         CombinedQsSettings.HOME_BATTERY, false, CombinedQsSettings.BLUETOOTH_DETAILS, false,
         CombinedQsSettings.PERMISSION_DIALOG, false, CombinedQsSettings.LAUNCHER_ICONS, false,
-        CombinedQsSettings.LAUNCHER_SHAPE, "SYSTEM"), first.values);
+        CombinedQsSettings.LAUNCHER_SHAPE, "SYSTEM", CombinedQsSettings.SYSTEM_ICON_MASK, false), first.values);
     assertTrue(CombinedQsSettings.setEnabled(app, CombinedQsSettings.SCREENSHOT, false));
     assertEquals(false, first.values.get(CombinedQsSettings.SCREENSHOT));
     assertEquals(2, first.commits);
@@ -93,6 +93,11 @@ public class ScopeServiceConnectionTest {
     assertEquals(true, next.values.get(CombinedQsSettings.HIDE_MIND_SPACE));
     assertTrue(LauncherIconShape.SQUIRCLE.save(app));
     assertEquals("SQUIRCLE", next.values.get(CombinedQsSettings.LAUNCHER_SHAPE));
+    assertTrue(CombinedQsSettings.setEnabled(app, CombinedQsSettings.SYSTEM_ICON_MASK, true));
+    assertEquals(LauncherIconShape.SQUIRCLE, SystemIconMask.selection(next.values));
+    assertTrue(LauncherIconShape.SYSTEM.save(app));
+    assertEquals(LauncherIconShape.SYSTEM, SystemIconMask.selection(next.values));
+    assertEquals(false, next.values.get(CombinedQsSettings.SYSTEM_ICON_MASK));
     assertEquals("local only", local.getString("private", null));
   }
 
@@ -108,7 +113,7 @@ public class ScopeServiceConnectionTest {
     framework.failWrite = false;
     org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2));
     assertEquals(2, framework.commits);
-    assertEquals(9, framework.values.size());
+    assertEquals(SettingsPublisher.KEYS.size() + 1, framework.values.size());
     assertEquals("Remote settings: SYNCED", application().publisher().diagnostic());
   }
 
@@ -121,7 +126,7 @@ public class ScopeServiceConnectionTest {
     assertEquals(2, framework.commits);
     framework.failWrite = false;
     application().publisher().retryIfNeeded();
-    assertEquals(9, framework.values.size());
+    assertEquals(SettingsPublisher.KEYS.size() + 1, framework.values.size());
     application().publisher().retryIfNeeded();
     assertEquals(3, framework.commits);
   }

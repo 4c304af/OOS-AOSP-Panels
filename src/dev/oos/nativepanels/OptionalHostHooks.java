@@ -4,6 +4,10 @@ import android.app.Application;
 
 /** Entry points in scoped processes other than SystemUI. */
 final class OptionalHostHooks {
+  static void systemServer(ModuleEntry module, ClassLoader loader) throws ReflectiveOperationException {
+    SystemIconMaskHook.install(module, loader);
+  }
+
   static void install(ModuleEntry module, String packageName, ClassLoader loader) {
     if (ScreenshotPreview.PACKAGE.equals(packageName)) {
       module.installPart("screenshot-preview", () -> ScreenshotPreview.install(module, loader));

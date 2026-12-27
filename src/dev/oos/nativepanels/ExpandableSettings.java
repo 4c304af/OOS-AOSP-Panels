@@ -28,7 +28,10 @@ final class ExpandableSettings {
   }
 
   void refresh(boolean animate) {
-    boolean hide = CombinedQsSettings.enabled(group.getContext(), preference) != showWhenEnabled;
+    boolean enabled = CombinedQsSettings.LAUNCHER_SHAPE.equals(preference)
+        ? LauncherIconShape.read(group.getContext()) != LauncherIconShape.SYSTEM
+        : CombinedQsSettings.enabled(group.getContext(), preference);
+    boolean hide = enabled != showWhenEnabled;
     if (hide == hidden) return;
     hidden = hide;
     int runningHeight = group.getLayoutParams().height;

@@ -16,7 +16,7 @@ final class SettingsPublisher implements XposedServiceHelper.OnServiceListener,
   static final List<String> KEYS = List.of(
       CombinedQsSettings.QUERY, CombinedQsSettings.HOME_BATTERY,
       CombinedQsSettings.PERMISSION_DIALOG, CombinedQsSettings.BLUETOOTH_DETAILS,
-      CombinedQsSettings.LAUNCHER_ICONS, CombinedQsSettings.SCREENSHOT,
+      CombinedQsSettings.LAUNCHER_ICONS, CombinedQsSettings.SYSTEM_ICON_MASK, CombinedQsSettings.SCREENSHOT,
       CombinedQsSettings.HIDE_MIND_SPACE, CombinedQsSettings.SHOW_DELETE);
   private final SharedPreferences local;
   private final Handler main = new Handler(Looper.getMainLooper());

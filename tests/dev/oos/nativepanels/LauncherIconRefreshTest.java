@@ -224,6 +224,22 @@ public class LauncherIconRefreshTest {
     assertEquals(3, reloads);
   }
 
+  @Test public void oldMaterialShapeBitmapsAreInvalidatedOnlyOnce() {
+    context.getSharedPreferences("dev.oos.nativepanels.launcher_icons", Context.MODE_PRIVATE)
+        .edit().putString("applied_icon_shape", "COOKIE_4").commit();
+    var remote = context.getSharedPreferences("test.remote", Context.MODE_PRIVATE);
+    remote.edit().putBoolean(CombinedQsSettings.LAUNCHER_ICONS, false)
+        .putString(CombinedQsSettings.LAUNCHER_SHAPE, "COOKIE_4").commit();
+    var framework = HostPreferencesTest.framework(XposedInterface.PROP_CAP_REMOTE, () -> remote);
+    source.setShape(LauncherIconShape.COOKIE_4);
+    watcher.resume(framework);
+    settle();
+    assertEquals(1, reloads);
+    watcher.resume(framework);
+    settle();
+    assertEquals(1, reloads);
+  }
+
   @Test public void shapeAndPaletteUpdatesShareOneCacheReload() {
     var remote = context.getSharedPreferences("test.remote", Context.MODE_PRIVATE);
     remote.edit().putBoolean(CombinedQsSettings.LAUNCHER_ICONS, true)
