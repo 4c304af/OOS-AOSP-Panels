@@ -35,27 +35,28 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/help_myfc"
-                style="?attr/materialButtonTonalStyle"
+                style="?attr/buttonBarNegativeButtonStyle"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
+                android:layout_marginStart="0dp"
                 android:layout_weight="1"
                 android:minHeight="48dp"
-                android:paddingHorizontal="8dp"
                 android:text="@string/help_myfc"
                 app:icon="@drawable/ic_open"
+                app:iconTint="?attr/colorPrimary"
                 app:iconGravity="textEnd" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/help_coe"
-                style="?attr/materialButtonTonalStyle"
+                style="?attr/buttonBarNegativeButtonStyle"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
                 android:layout_weight="1"
                 android:minHeight="48dp"
-                android:paddingHorizontal="8dp"
                 android:text="@string/help_coe"
                 app:icon="@drawable/ic_open"
+                app:iconTint="?attr/colorPrimary"
                 app:iconGravity="textEnd" />
         </LinearLayout>
     </LinearLayout>

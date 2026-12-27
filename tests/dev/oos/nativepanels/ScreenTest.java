@@ -692,12 +692,22 @@ public class ScreenTest {
       assertNotNull(findText(panel, activity.getString(R.string.help_title)));
       assertNotNull(findText(panel, activity.getString(R.string.help_scope)));
       assertNotNull(findText(panel, activity.getString(R.string.help_companions)));
-      assertNotNull(findText(panel, "MYFC"));
-      assertNotNull(findText(panel, "COE"));
+      for (String label : new String[]{"MYFC", "COE"}) {
+        MaterialButton link = (MaterialButton)findText(panel, label);
+        assertNotNull(link);
+        assertNotNull(link.getIcon());
+        assertTrue(link.getStrokeWidth() > 0);
+        assertEquals(MaterialColors.getColor(link, com.google.android.material.R.attr.colorOutlineVariant),
+            link.getStrokeColor().getDefaultColor());
+        assertEquals(MaterialColors.getColor(link, androidx.appcompat.R.attr.colorPrimary),
+            link.getCurrentTextColor());
+      }
       panel.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
           View.MeasureSpec.makeMeasureSpec(1782, View.MeasureSpec.AT_MOST));
       panel.layout(0, 0, width, panel.getMeasuredHeight());
       captureLayout(panel, "help-" + tag + ".png");
+      assertLabelsFit(panel.findViewById(R.id.help_myfc));
+      assertLabelsFit(panel.findViewById(R.id.help_coe));
       assertDialogActions(notes, false);
       notes.dismiss();
       ShadowLooper.idleMainLooper();
