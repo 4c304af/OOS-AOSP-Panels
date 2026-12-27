@@ -153,6 +153,11 @@ final class LauncherIconRefresh implements ComponentCallbacks {
     else readSetting();
   }
 
+  // Invalidate bitmaps made with generic adaptive insets, even when the preset is unchanged.
+  private static String bitmapKey(LauncherIconShape shape) {
+    return shape == LauncherIconShape.SYSTEM ? shape.cacheKey() : shape.cacheKey() + "_native_bounds";
+  }
+
   private void readSetting() {
     Bundle setting = HostPreferences.read(remote, app, CombinedQsSettings.LAUNCHER_URI,
         CombinedQsSettings.LAUNCHER_ICONS, CombinedQsSettings.LAUNCHER_SHAPE);
@@ -165,7 +170,7 @@ final class LauncherIconRefresh implements ComponentCallbacks {
       // Icons can be loaded before the first onResume. Compare both the in-memory source
       // and the persistent cache, including when the user resets while the launcher is dead.
       shapeChanged |= source.setShape(next)
-          || !next.cacheKey().equals(prefs.getString(LAST_SHAPE, LauncherIconShape.SYSTEM.cacheKey()));
+          || !bitmapKey(next).equals(prefs.getString(LAST_SHAPE, LauncherIconShape.SYSTEM.cacheKey()));
       setEnabled(setting.getBoolean(CombinedQsSettings.LAUNCHER_ICONS));
       settingKnown = true;
     } catch (RuntimeException | LinkageError unavailable) {
@@ -211,7 +216,7 @@ final class LauncherIconRefresh implements ComponentCallbacks {
       if (signature == null && prefs.contains(LAST)) prefs.edit().remove(LAST).apply();
       if ((shapeChanged || (signature != null && !signature.equals(prefs.getString(LAST, null))))
           && icons.reload()) {
-        prefs.edit().putString(LAST, signature).putString(LAST_SHAPE, source.shape().cacheKey()).apply();
+        prefs.edit().putString(LAST, signature).putString(LAST_SHAPE, bitmapKey(source.shape())).apply();
         shapeChanged = false;
       }
     } catch (ReflectiveOperationException | RuntimeException | LinkageError unavailable) {

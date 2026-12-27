@@ -11,19 +11,41 @@ import java.lang.reflect.Modifier;
 
 /** Produce a disposable drawable for BitmapUtils. The launcher may reuse the original across loads. */
 final class LauncherIconMask {
+  private static final String FRAMEWORK_LAYERS = AdaptiveIconDrawable.class.getName() + "$LayerState";
+
   static Drawable apply(AdaptiveIconDrawable icon, Path mask) {
     try {
+      // OPlus can return an ordinary AdaptiveIconDrawable backed by its own ConstantState.
+      // Reassembling its children would apply Android's adaptive overscan to legacy artwork.
+      Drawable.ConstantState state = icon.getConstantState();
+      if (state != null && !FRAMEWORK_LAYERS.equals(state.getClass().getName())) {
+        return configuredCopy(icon, state, mask);
+      }
+      if (state == null && icon.getClass() == AdaptiveIconDrawable.class) return icon;
       Drawable background = copy(icon.getBackground());
       Drawable foreground = copy(icon.getForeground());
       if (background == null && foreground == null) return icon;
       if (icon.getClass() != AdaptiveIconDrawable.class) {
         Drawable local = launcherCopy(icon, background, foreground, mask);
-        if (local != null) return local;
+        return local != null ? local : icon;
       }
       return new MaskedLayers(background, foreground, mask);
     } catch (ReflectiveOperationException | RuntimeException | LinkageError unavailable) {
       return icon;
     }
+  }
+
+  // OplusLayerState.newDrawable() keeps the configured layer sizes and offsets, but gives
+  // the copy a private 150-unit source mask. The OEM scales it when BitmapUtils sets bounds.
+  private static Drawable configuredCopy(AdaptiveIconDrawable icon, Drawable.ConstantState state, Path mask) {
+    if (!(state.newDrawable() instanceof AdaptiveIconDrawable result)
+        || result == icon || result.getClass() != icon.getClass()) return icon;
+    if (icon.getBackground() != null && result.getBackground() == icon.getBackground()
+        || icon.getForeground() != null && result.getForeground() == icon.getForeground()) return icon;
+    Path raw = result.getIconMask();
+    if (raw == null || raw == icon.getIconMask() || raw != result.getIconMask()) return icon;
+    raw.set(mask);
+    return result;
   }
 
   private static Drawable copy(Drawable layer) {

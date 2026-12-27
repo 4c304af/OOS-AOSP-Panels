@@ -224,20 +224,25 @@ public class LauncherIconRefreshTest {
     assertEquals(3, reloads);
   }
 
-  @Test public void oldMaterialShapeBitmapsAreInvalidatedOnlyOnce() {
-    context.getSharedPreferences("dev.oos.nativepanels.launcher_icons", Context.MODE_PRIVATE)
-        .edit().putString("applied_icon_shape", "COOKIE_4").commit();
+  @Test public void previouslyZoomedBitmapsAreInvalidatedOnlyOnce() {
+    var cache = context.getSharedPreferences("dev.oos.nativepanels.launcher_icons", Context.MODE_PRIVATE);
     var remote = context.getSharedPreferences("test.remote", Context.MODE_PRIVATE);
-    remote.edit().putBoolean(CombinedQsSettings.LAUNCHER_ICONS, false)
-        .putString(CombinedQsSettings.LAUNCHER_SHAPE, "COOKIE_4").commit();
     var framework = HostPreferencesTest.framework(XposedInterface.PROP_CAP_REMOTE, () -> remote);
-    source.setShape(LauncherIconShape.COOKIE_4);
-    watcher.resume(framework);
-    settle();
-    assertEquals(1, reloads);
-    watcher.resume(framework);
-    settle();
-    assertEquals(1, reloads);
+    int expected = 0;
+    for (String old : List.of("COOKIE_4", "COOKIE_4_contour", "CIRCLE")) {
+      LauncherIconShape shape = old.startsWith("COOKIE") ? LauncherIconShape.COOKIE_4 : LauncherIconShape.CIRCLE;
+      cache.edit().putString("applied_icon_shape", old).commit();
+      source.setShape(shape);
+      remote.edit().putBoolean(CombinedQsSettings.LAUNCHER_ICONS, false)
+          .putString(CombinedQsSettings.LAUNCHER_SHAPE, shape.name()).commit();
+      watcher.resume(framework);
+      settle();
+      expected++;
+      assertEquals(old, expected, reloads);
+      watcher.resume(framework);
+      settle();
+      assertEquals(old, expected, reloads);
+    }
   }
 
   @Test public void shapeAndPaletteUpdatesShareOneCacheReload() {

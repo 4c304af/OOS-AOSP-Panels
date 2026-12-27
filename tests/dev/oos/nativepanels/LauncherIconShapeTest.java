@@ -7,11 +7,14 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Matrix;
 import android.graphics.Path;
+import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.drawable.AdaptiveIconDrawable;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.InsetDrawable;
 import android.os.Process;
 import android.view.View;
 import android.widget.RadioButton;
@@ -88,6 +91,81 @@ public class LauncherIconShapeTest {
     assertSame(config.shared, original.getIconMask());
     assertTrue(original.getIconMask().isRect(new RectF()));
     assertFalse(shaped.getIconMask().isRect(new RectF()));
+  }
+
+  // OPlus wraps even non-adaptive artwork. Its ConstantState carries the sizing policy
+  // and its raw mask is mapped onto the icon when BitmapUtils sets the output bounds.
+  private static final class ConfiguredIcon extends AdaptiveIconDrawable {
+    final Path raw;
+    final Path clip = new Path();
+    final boolean shareMask;
+
+    ConfiguredIcon(Path shared) {
+      super(new ColorDrawable(Color.WHITE), new ColorDrawable(Color.RED));
+      shareMask = shared != null;
+      raw = shareMask ? shared : LauncherIconShape.SQUARE.mask();
+    }
+
+    @Override public Path getIconMask() { return raw; }
+    @Override public ConstantState getConstantState() {
+      return new ConstantState() {
+        @Override public Drawable newDrawable() { return new ConfiguredIcon(shareMask ? raw : null); }
+        @Override public int getChangingConfigurations() { return 0; }
+      };
+    }
+    @Override protected void onBoundsChange(Rect bounds) {
+      Matrix scale = new Matrix();
+      scale.setScale(bounds.width() / LauncherIconShape.SIZE, bounds.height() / LauncherIconShape.SIZE);
+      raw.transform(scale, clip);
+      getBackground().setBounds(bounds);
+      Rect art = new Rect(bounds);
+      art.inset(bounds.width() / 5, bounds.height() / 4);
+      getForeground().setBounds(art);
+    }
+    @Override public void draw(Canvas canvas) {
+      int saved = canvas.save();
+      canvas.clipPath(clip);
+      getBackground().draw(canvas);
+      getForeground().draw(canvas);
+      canvas.restoreToCount(saved);
+    }
+  }
+
+  @Test public void changingTheMaskPreservesConfiguredArtworkSizeAndPosition() {
+    ConfiguredIcon original = new ConfiguredIcon(null);
+    Bitmap before = render(original);
+    for (LauncherIconShape shape : List.of(LauncherIconShape.CIRCLE, LauncherIconShape.SQUIRCLE)) {
+      Drawable shaped = LauncherIconMask.apply(original, shape.mask());
+      Bitmap after = render(shaped);
+      assertEquals(0, Color.alpha(after.getPixel(0, 0)));
+      for (int i = 0; i < 100; i++) {
+        assertEquals(before.getPixel(i, 50) == Color.RED, after.getPixel(i, 50) == Color.RED);
+        assertEquals(before.getPixel(50, i) == Color.RED, after.getPixel(50, i) == Color.RED);
+      }
+    }
+    assertTrue(original.getIconMask().isRect(new RectF()));
+    assertTrue(before.sameAs(render(original)));
+  }
+
+  @Test public void sharedVendorMasksAreLeftAlone() {
+    ConfiguredIcon original = new ConfiguredIcon(LauncherIconShape.SQUARE.mask());
+    assertSame(original, LauncherIconMask.apply(original, LauncherIconShape.CIRCLE.mask()));
+    assertTrue(original.getIconMask().isRect(new RectF()));
+  }
+
+  @Test public void adaptiveArtworkKeepsFrameworkInsets() {
+    AdaptiveIconDrawable original = new AdaptiveIconDrawable(new ColorDrawable(Color.WHITE),
+        new InsetDrawable(new ColorDrawable(Color.RED), 45));
+    Bitmap before = render(original);
+    Bitmap after = render(LauncherIconMask.apply(original, LauncherIconShape.SQUARE.mask()));
+    assertEquals(Color.WHITE, after.getPixel(0, 0));
+    assertEquals(Color.RED, after.getPixel(50, 50));
+    for (int x = 1; x < 99; x++) assertEquals(before.getPixel(x, 50), after.getPixel(x, 50));
+  }
+
+  @Test public void unknownLauncherDrawableKeepsItsOwnRenderer() {
+    AdaptiveIconDrawable original = new AdaptiveIconDrawable(new ColorDrawable(Color.RED), null) {};
+    assertSame(original, LauncherIconMask.apply(original, LauncherIconShape.CIRCLE.mask()));
   }
 
   private interface Next { Object invoke(Object[] args) throws Throwable; }
