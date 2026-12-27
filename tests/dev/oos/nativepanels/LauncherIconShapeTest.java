@@ -13,7 +13,8 @@ import android.graphics.drawable.AdaptiveIconDrawable;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.os.Process;
-import android.widget.ListView;
+import android.view.View;
+import android.widget.RadioButton;
 import androidx.appcompat.app.AlertDialog;
 import io.github.libxposed.api.XposedInterface;
 import java.lang.reflect.Proxy;
@@ -26,6 +27,7 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowDialog;
+import org.robolectric.shadows.ShadowLooper;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 35)
@@ -117,23 +119,78 @@ public class LauncherIconShapeTest {
     assertSame(adaptive, source.loadIcon(load, app, Process.myUserHandle(), component, null));
   }
 
+  private static AlertDialog picker(MainActivity activity) {
+    View row = activity.getWindow().getDecorView().findViewWithTag(CombinedQsSettings.LAUNCHER_SHAPE);
+    assertTrue(row.isEnabled());
+    row.performClick();
+    return (AlertDialog)ShadowDialog.getLatestDialog();
+  }
+
+  private static void assertSelection(AlertDialog dialog, LauncherIconShape selected) {
+    assertTrue(dialog.isShowing());
+    assertEquals(selected == LauncherIconShape.SYSTEM, dialog.getButton(AlertDialog.BUTTON_NEUTRAL).isSelected());
+    String[] labels = dialog.getContext().getResources().getStringArray(R.array.launcher_shapes);
+    for (LauncherIconShape shape : LauncherIconShape.values()) {
+      if (shape == LauncherIconShape.SYSTEM) continue;
+      RadioButton choice = dialog.getWindow().getDecorView().findViewWithTag(shape);
+      assertEquals(labels[shape.ordinal()], choice.getContentDescription());
+      assertEquals(shape == selected, choice.isChecked());
+    }
+  }
+
   @Test public void pickerWorksWithoutPaletteRefreshAndRestoresSystem() {
     try (var screen = Robolectric.buildActivity(MainActivity.class).setup().visible()) {
-      var row = screen.get().getWindow().getDecorView().findViewWithTag(CombinedQsSettings.LAUNCHER_SHAPE);
-      assertTrue(row.isEnabled());
       for (LauncherIconShape shape : List.of(LauncherIconShape.SQUIRCLE, LauncherIconShape.SYSTEM)) {
-        row.performClick();
-        AlertDialog dialog = (AlertDialog) ShadowDialog.getLatestDialog();
-        ListView list = dialog.getListView();
-        assertEquals(LauncherIconShape.read(app).ordinal(), list.getCheckedItemPosition());
-        int index = shape.ordinal();
-        list.performItemClick(list.getAdapter().getView(index, null, list), index, index);
+        LauncherIconShape previous = LauncherIconShape.read(app);
+        AlertDialog dialog = picker(screen.get());
+        assertSelection(dialog, previous);
+        if (shape == LauncherIconShape.SYSTEM) dialog.getButton(AlertDialog.BUTTON_NEUTRAL).performClick();
+        else dialog.getWindow().getDecorView().findViewWithTag(shape).performClick();
+        assertSelection(dialog, shape);
+        assertEquals(previous, LauncherIconShape.read(app));
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+        ShadowLooper.idleMainLooper();
         assertFalse(dialog.isShowing());
         assertEquals(shape, LauncherIconShape.read(app));
         assertFalse(CombinedQsSettings.enabled(app, CombinedQsSettings.LAUNCHER_ICONS));
         assertEquals(shape == LauncherIconShape.SYSTEM,
             ((PanelApplication) app).launcherScope().state() == OptionalSettingsScope.State.OFF);
       }
+    }
+  }
+
+  @Test public void cancelAndDismissDiscardAllPendingSelections() {
+    try (var screen = Robolectric.buildActivity(MainActivity.class).setup().visible()) {
+      AlertDialog dialog = picker(screen.get());
+      for (LauncherIconShape shape : LauncherIconShape.values()) {
+        if (shape == LauncherIconShape.SYSTEM) continue;
+        dialog.getWindow().getDecorView().findViewWithTag(shape).performClick();
+        assertSelection(dialog, shape);
+      }
+      dialog.getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
+      ShadowLooper.idleMainLooper();
+      assertFalse(dialog.isShowing());
+      dialog = picker(screen.get());
+      assertSelection(dialog, LauncherIconShape.SYSTEM);
+      dialog.getWindow().getDecorView().findViewWithTag(LauncherIconShape.ARCH).performClick();
+      dialog.cancel();
+      ShadowLooper.idleMainLooper();
+      assertEquals(LauncherIconShape.SYSTEM, LauncherIconShape.read(app));
+      assertEquals(OptionalSettingsScope.State.OFF, ((PanelApplication)app).launcherScope().state());
+    }
+  }
+
+  @Test public void rotationKeepsOnlyThePendingChoiceUntilSaved() {
+    try (var screen = Robolectric.buildActivity(MainActivity.class).setup().visible()) {
+      picker(screen.get()).getWindow().getDecorView().findViewWithTag(LauncherIconShape.COOKIE_7).performClick();
+      screen.recreate();
+      ShadowLooper.idleMainLooper();
+      AlertDialog restored = (AlertDialog)ShadowDialog.getLatestDialog();
+      assertSelection(restored, LauncherIconShape.COOKIE_7);
+      assertEquals(LauncherIconShape.SYSTEM, LauncherIconShape.read(app));
+      restored.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+      ShadowLooper.idleMainLooper();
+      assertEquals(LauncherIconShape.COOKIE_7, LauncherIconShape.read(app));
     }
   }
 }

@@ -14,6 +14,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatDelegate;
+import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.color.MaterialColors;
 import com.google.android.material.materialswitch.MaterialSwitch;
@@ -36,6 +37,106 @@ import org.robolectric.shadows.ShadowLooper;
 @Config(sdk = 35, qualifiers = "zh-rTW-w411dp-h891dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 public class ScreenTest {
+  @Test @Config(qualifiers = "ja-rJP-w411dp-h891dp-xhdpi")
+  public void shapePickerShowsTwoRowsWithFourChoices() throws Exception {
+    checkShapePicker("shape", LauncherIconShape.CIRCLE);
+  }
+
+  @Test @Config(qualifiers = "ja-rJP-w360dp-h800dp-night-xhdpi")
+  public void shapePickerFitsNarrowDarkScreen() throws Exception {
+    checkShapePicker("shape-dark", LauncherIconShape.COOKIE_7);
+  }
+
+  private void checkShapePicker(String name, LauncherIconShape selection) throws Exception {
+    try (var screen = Robolectric.buildActivity(MainActivity.class).setup().visible()) {
+      View root = screen.get().getWindow().getDecorView();
+      root.findViewWithTag(CombinedQsSettings.LAUNCHER_SHAPE).performClick();
+      ShadowLooper.idleMainLooper();
+      AlertDialog dialog = (AlertDialog)ShadowDialog.getLatestDialog();
+      View decor = dialog.getWindow().getDecorView();
+      captureLayout(decor, name + "-default.png");
+      View first = decor.findViewWithTag(LauncherIconShape.CIRCLE);
+      int width = first.getWidth();
+      decor.findViewWithTag(selection).performClick();
+      ShadowLooper.idleMainLooper();
+      captureLayout(decor, name + "-selected.png");
+      assertEquals(width, first.getWidth());
+      assertNotNull(findText(decor, "形状"));
+      assertNotNull(findText(decor, "保存"));
+      assertDialogActions(dialog, true);
+      assertLabelsFit(decor);
+      int minTouch = Math.round(48 * decor.getResources().getDisplayMetrics().density);
+      int index = 0;
+      for (LauncherIconShape shape : LauncherIconShape.values()) {
+        if (shape == LauncherIconShape.SYSTEM) continue;
+        View tile = decor.findViewWithTag(shape);
+        assertTrue(tile.getWidth() >= minTouch && tile.getHeight() >= minTouch);
+        assertEquals(first.getTop() + (index / 4) * first.getHeight(), tile.getTop());
+        assertEquals(first.getLeft() + (index % 4) * first.getWidth(), tile.getLeft(), 3);
+        index++;
+      }
+    }
+  }
+
+  private static void assertDialogActions(AlertDialog dialog, boolean secondary) {
+    MaterialButton primary = (MaterialButton)dialog.getButton(DialogInterface.BUTTON_POSITIVE);
+    assertEquals(View.VISIBLE, primary.getVisibility());
+    assertEquals(MaterialColors.getColor(primary, androidx.appcompat.R.attr.colorPrimary),
+        primary.getBackgroundTintList().getColorForState(primary.getDrawableState(), 0));
+    MaterialButton cancel = (MaterialButton)dialog.getButton(DialogInterface.BUTTON_NEGATIVE);
+    assertEquals(secondary ? View.VISIBLE : View.GONE, cancel.getVisibility());
+    if (secondary) assertTrue(cancel.getStrokeWidth() > 0);
+  }
+
+  @Test @Config(qualifiers = "ja-rJP-w360dp-h800dp-xhdpi")
+  public void compactDialogsFitBackupAndLongLicenseActions() throws Exception {
+    try (var host = new TestSystemUiReceiver()) {
+      host.selectCombinedQs();
+      try (var screen = Robolectric.buildActivity(MainActivity.class).setup().visible()) {
+        MainActivity app = screen.get();
+        ShadowLooper.idleMainLooper();
+        View root = app.getWindow().getDecorView();
+        for (int label : new int[]{R.string.settings_backup, R.string.license_title}) {
+          findText(root, app.getString(label)).performClick();
+          ShadowLooper.idleMainLooper();
+          AlertDialog dialog = (AlertDialog)ShadowDialog.getLatestDialog();
+          View panel = dialog.getWindow().getDecorView();
+          captureLayout(panel, label == R.string.settings_backup ? "backup-ja.png" : "license-ja.png");
+          assertDialogActions(dialog, true);
+          assertLabelsFit(dialog.getButton(DialogInterface.BUTTON_POSITIVE));
+          assertLabelsFit(dialog.getButton(DialogInterface.BUTTON_NEGATIVE));
+          if (label == R.string.settings_backup)
+            assertLabelsFit(dialog.getButton(DialogInterface.BUTTON_NEUTRAL));
+          dialog.dismiss();
+          ShadowLooper.idleMainLooper();
+        }
+      }
+    }
+  }
+
+  @Test
+  public void launcherAndScreenshotKeepRestartActionsWithoutScopeConfirmation() throws Exception {
+    try (var screen = Robolectric.buildActivity(MainActivity.class).setup().visible()) {
+      MainActivity activity = screen.get();
+      View root = activity.getWindow().getDecorView();
+      Method update = Reflect.method(MainActivity.class, "updateHostScope", OptionalSettingsScope.State.class, boolean.class);
+      for (boolean screenshot : new boolean[]{false, true}) {
+        String tag = screenshot ? "screenshot" : "launcher";
+        View status = root.findViewWithTag(tag + "_scope_status");
+        TextView button = root.findViewWithTag(tag + "_scope_retry");
+        update.invoke(activity, OptionalSettingsScope.State.MISSING, screenshot);
+        assertEquals(View.VISIBLE, status.getVisibility());
+        update.invoke(activity, OptionalSettingsScope.State.ADDED, screenshot);
+        assertEquals(View.GONE, status.getVisibility());
+        assertEquals(View.VISIBLE, button.getVisibility());
+        assertTrue(button.isEnabled());
+        assertEquals(activity.getString(screenshot ? R.string.restart_screenshot : R.string.restart_launcher), button.getText());
+        update.invoke(activity, OptionalSettingsScope.State.ROOT_FAILED, screenshot);
+        assertEquals(View.VISIBLE, status.getVisibility());
+      }
+    }
+  }
+
   @Test
   public void homeLight() throws Exception {
     render(false);
@@ -511,6 +612,7 @@ public class ScreenTest {
           View.MeasureSpec.makeMeasureSpec(1782, View.MeasureSpec.AT_MOST));
       panel.layout(0, 0, width, panel.getMeasuredHeight());
       captureLayout(panel, "help-" + tag + ".png");
+      assertDialogActions(notes, false);
       notes.dismiss();
       ShadowLooper.idleMainLooper();
       if ("ja".equals(tag)) {
@@ -524,6 +626,15 @@ public class ScreenTest {
       AlertDialog dialog = (AlertDialog) ShadowDialog.getLatestDialog();
       assertTrue(dialog.isShowing());
       assertNotNull(findText(dialog.getWindow().getDecorView(), confirm));
+      assertDialogActions(dialog, true);
+      if ("ja".equals(tag)) {
+        View panelView = dialog.getWindow().getDecorView();
+        captureLayout(panelView, "restart-ja.png");
+        TextView title = (TextView)findText(panelView, confirm);
+        TextView message = panelView.findViewById(android.R.id.message);
+        assertEquals(LineBreakConfig.LINE_BREAK_WORD_STYLE_PHRASE, title.getLineBreakWordStyle());
+        assertEquals(LineBreakConfig.LINE_BREAK_WORD_STYLE_PHRASE, message.getLineBreakWordStyle());
+      }
       dialog.dismiss();
       activity.getWindow().getDecorView().findViewWithTag("diagnostics").performClick();
       ShadowLooper.idleMainLooper();

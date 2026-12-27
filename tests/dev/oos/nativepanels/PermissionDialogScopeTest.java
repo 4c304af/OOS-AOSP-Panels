@@ -430,8 +430,7 @@ public class PermissionDialogScopeTest {
         Robolectric.buildActivity(MainActivity.class).setup().visible()) {
       MainActivity activity = controller.get();
       ShadowLooper.idleMainLooper();
-      assertEquals(activity.getString(R.string.permission_scope_added),
-          status(activity).getText().toString());
+      assertEquals(View.GONE, status(activity).getVisibility());
       assertEquals(View.VISIBLE, retry(activity).getVisibility());
       assertEquals(activity.getString(R.string.restart_permission), ((TextView) retry(activity)).getText().toString());
       assertTrue(restarter.jobs.isEmpty());
@@ -476,7 +475,7 @@ public class PermissionDialogScopeTest {
       ShadowLooper.idleMainLooper();
       assertEquals(ADDED, scope.state());
       assertTrue(permissionSwitch(activity).isChecked());
-      assertEquals(activity.getString(R.string.permission_scope_added), status(activity).getText().toString());
+      assertEquals(View.GONE, status(activity).getVisibility());
       assertEquals(View.VISIBLE, retry(activity).getVisibility());
       assertTrue(service.requests.isEmpty());
       assertTrue(restarter.jobs.isEmpty());

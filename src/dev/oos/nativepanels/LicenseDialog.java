@@ -14,18 +14,18 @@ public final class LicenseDialog extends DialogFragment {
 
   @Override public Dialog onCreateDialog(Bundle state) {
     MaterialAlertDialogBuilder dialog = new MaterialAlertDialogBuilder(requireContext())
-        .setTitle(R.string.license_title)
-        .setNegativeButton(R.string.close, null);
+        .setTitle(R.string.license_title);
     if (getArguments() != null && getArguments().getBoolean(FULL)) {
-      dialog.setMessage(fullText());
+      dialog.setMessage(fullText()).setPositiveButton(R.string.close, null);
     } else {
-      dialog.setMessage(R.string.license_summary).setPositiveButton(R.string.license_full, (d, which) -> {
-        Bundle args = new Bundle();
-        args.putBoolean(FULL, true);
-        LicenseDialog full = new LicenseDialog();
-        full.setArguments(args);
-        full.show(getParentFragmentManager(), "license-full");
-      });
+      dialog.setMessage(R.string.license_summary).setNegativeButton(R.string.close, null)
+          .setPositiveButton(R.string.license_full, (d, which) -> {
+            Bundle args = new Bundle();
+            args.putBoolean(FULL, true);
+            LicenseDialog full = new LicenseDialog();
+            full.setArguments(args);
+            full.show(getParentFragmentManager(), "license-full");
+          });
     }
     return dialog.create();
   }

@@ -3,5 +3,42 @@
         <item name="android:fontFamily">sans</item>
         <item name="android:windowActionModeOverlay">true</item>
         <item name="android:windowLightNavigationBar">true</item>
+        <item name="materialAlertDialogTheme">@style/AppDialog</item>
+    </style>
+
+    <style name="AppDialog" parent="ThemeOverlay.Material3Expressive.MaterialAlertDialog">
+        <item name="materialAlertDialogTitleTextStyle">@style/DialogTitle</item>
+        <item name="materialAlertDialogBodyTextStyle">@style/DialogMessage</item>
+        <item name="buttonBarNeutralButtonStyle">@style/DialogNeutral</item>
+        <item name="buttonBarNegativeButtonStyle">@style/DialogSecondary</item>
+        <item name="buttonBarPositiveButtonStyle">@style/DialogPrimary</item>
+    </style>
+
+    <style name="DialogTitle" parent="MaterialAlertDialog.Material3Expressive.Title.Text" />
+    <style name="DialogMessage" parent="MaterialAlertDialog.Material3.Body.Text" />
+
+    <style name="DialogNeutral" parent="Widget.Material3Expressive.Button.TextButton.Dialog.Flush">
+        <item name="android:paddingStart">0dp</item>
+        <item name="android:paddingEnd">0dp</item>
+        <item name="android:minWidth">56dp</item>
+        <item name="android:drawablePadding">4dp</item>
+    </style>
+
+    <style name="DialogSecondary" parent="Widget.Material3Expressive.Button.OutlinedButton">
+        <item name="android:textColor">?attr/colorPrimary</item>
+        <item name="strokeColor">?attr/colorOutlineVariant</item>
+        <item name="android:layout_marginStart">8dp</item>
+        <item name="android:minWidth">56dp</item>
+        <item name="android:paddingStart">12dp</item>
+        <item name="android:paddingEnd">12dp</item>
+        <item name="android:textSize">16sp</item>
+    </style>
+
+    <style name="DialogPrimary" parent="Widget.Material3Expressive.Button">
+        <item name="android:layout_marginStart">8dp</item>
+        <item name="android:minWidth">64dp</item>
+        <item name="android:paddingStart">12dp</item>
+        <item name="android:paddingEnd">12dp</item>
+        <item name="android:textSize">16sp</item>
     </style>
 </resources>

@@ -65,7 +65,16 @@ public final class UpdateCheckDialog extends DialogFragment {
   private void render(AlertDialog dialog, GitHubUpdates.Result result) {
     Button action = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
     if (action == null || result == null) return;
-    action.setVisibility(View.GONE);
+    // Keep the only action filled even while the check is still in progress.
+    boolean closeOnly = switch (result.status()) {
+      case CURRENT, EMPTY, CHECKING -> true;
+      default -> false;
+    };
+    dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setVisibility(closeOnly ? View.GONE : View.VISIBLE);
+    if (closeOnly) {
+      action.setText(R.string.close);
+      action.setOnClickListener(v -> dismiss());
+    }
     switch (result.status()) {
       case AVAILABLE, RATE_LIMIT -> {
         boolean limited = result.status() == GitHubUpdates.Status.RATE_LIMIT;
@@ -82,13 +91,11 @@ public final class UpdateCheckDialog extends DialogFragment {
             Toast.makeText(requireContext(), R.string.update_no_browser, Toast.LENGTH_LONG).show();
           }
         });
-        action.setVisibility(View.VISIBLE);
       }
       case FAILED -> {
         dialog.setMessage(getString(R.string.update_failed));
         action.setText(R.string.update_retry);
         action.setOnClickListener(v -> check.start());
-        action.setVisibility(View.VISIBLE);
       }
       case CURRENT -> dialog.setMessage(getString(R.string.update_current, GitHubUpdates.INSTALLED_LABEL));
       case EMPTY -> dialog.setMessage(getString(R.string.update_empty));

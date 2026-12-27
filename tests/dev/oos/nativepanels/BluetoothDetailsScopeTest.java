@@ -327,7 +327,7 @@ public class BluetoothDetailsScopeTest {
       ShadowLooper.idleMainLooper();
       assertEquals(ADDED, scope.state());
       assertTrue(toggle(activity).isChecked());
-      assertEquals(activity.getString(R.string.bluetooth_scope_added), status(activity).getText().toString());
+      assertEquals(View.GONE, status(activity).getVisibility());
       assertEquals(View.VISIBLE, retry(activity).getVisibility());
       assertTrue(service.requests.isEmpty());
       assertTrue(restarter.jobs.isEmpty());

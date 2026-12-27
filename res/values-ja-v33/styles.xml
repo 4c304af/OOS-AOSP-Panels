@@ -1,0 +1,9 @@
+<resources>
+    <style name="DialogTitle" parent="MaterialAlertDialog.Material3Expressive.Title.Text">
+        <item name="android:lineBreakWordStyle">phrase</item>
+        <item name="android:breakStrategy">balanced</item>
+    </style>
+    <style name="DialogMessage" parent="MaterialAlertDialog.Material3.Body.Text">
+        <item name="android:lineBreakWordStyle">phrase</item>
+    </style>
+</resources>

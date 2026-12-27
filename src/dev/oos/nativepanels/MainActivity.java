@@ -182,6 +182,7 @@ public final class MainActivity extends AppCompatActivity {
         || getSupportFragmentManager().isStateSaved()) return;
     var fragments = getSupportFragmentManager();
     if (fragments.findFragmentByTag(HelpDialog.TAG) != null
+        || fragments.findFragmentByTag(LauncherShapeDialog.TAG) != null
         || fragments.findFragmentByTag(UpdateCheckDialog.TAG) != null) return;
     if (showIntro) {
       showHelp();
@@ -607,30 +608,18 @@ public final class MainActivity extends AppCompatActivity {
       preview.setImageDrawable(shapePreview(current));
     };
     update.run();
+    var fragments = getSupportFragmentManager();
+    fragments.setFragmentResultListener(LauncherShapeDialog.TAG, this, (key, result) -> {
+      LauncherIconShape selected = LauncherIconShape.parse(result.getString(key));
+      if (selected == LauncherIconShape.read(this)) return;
+      if (selected.save(this)) {
+        update.run();
+        launcherScope.request();
+      } else Snackbar.make(scroll, R.string.combined_save_failed, Snackbar.LENGTH_LONG).show();
+    });
     line.setOnClickListener(v -> {
-      LauncherIconShape current = LauncherIconShape.read(this);
-      LauncherIconShape[] options = LauncherIconShape.values();
-      MaterialAlertDialogBuilder dialog = new MaterialAlertDialogBuilder(this);
-      ArrayAdapter<String> choices = new ArrayAdapter<>(dialog.getContext(),
-          android.R.layout.simple_list_item_single_choice, labels) {
-        @Override public View getView(int position, View recycled, ViewGroup parent) {
-          TextView item = (TextView) super.getView(position, recycled, parent);
-          item.setCompoundDrawablesRelativeWithIntrinsicBounds(shapePreview(options[position]), null, null, null);
-          item.setCompoundDrawablePadding(dp(16));
-          item.setPaddingRelative(dp(24), dp(8), dp(20), dp(8));
-          return item;
-        }
-      };
-      dialog.setTitle(R.string.launcher_shape)
-          .setSingleChoiceItems(choices, current.ordinal(), (picker, index) -> {
-            picker.dismiss();
-            if (current == options[index]) return;
-            if (options[index].save(this)) {
-              update.run();
-              launcherScope.request();
-            } else Snackbar.make(scroll, R.string.combined_save_failed, Snackbar.LENGTH_LONG).show();
-          })
-          .setNegativeButton(android.R.string.cancel, null).show();
+      if (!fragments.isStateSaved() && fragments.findFragmentByTag(LauncherShapeDialog.TAG) == null)
+        new LauncherShapeDialog().showNow(fragments, LauncherShapeDialog.TAG);
     });
     ripple(line);
     body.addView(line);
@@ -745,10 +734,9 @@ public final class MainActivity extends AppCompatActivity {
     if (status == null) return;
     MaterialButton retry = scroll.findViewWithTag(tag + "_scope_retry");
     int text = switch (state) {
-      case OFF -> 0;
+      case OFF, ADDED -> 0;
       case CONNECTING -> R.string.permission_scope_connecting;
       case REQUESTING -> screenshot ? R.string.screenshot_scope_requesting : R.string.launcher_scope_requesting;
-      case ADDED -> screenshot ? R.string.screenshot_scope_ready : R.string.launcher_scope_ready;
       case READY -> screenshot ? R.string.screenshot_restarted : R.string.launcher_restarted;
       case ROOT_PENDING -> R.string.root_pending;
       case ROOT_DENIED -> R.string.root_denied;
@@ -768,7 +756,6 @@ public final class MainActivity extends AppCompatActivity {
       case CONNECTING -> R.string.permission_scope_connecting;
       case MISSING -> R.string.permission_scope_missing;
       case REQUESTING -> R.string.permission_scope_requesting;
-      case ADDED -> R.string.permission_scope_added;
       case FAILED -> R.string.permission_scope_failed;
       case UNAVAILABLE -> R.string.permission_scope_unavailable;
       case ROOT_PENDING -> R.string.permission_scope_root_pending;
@@ -776,7 +763,7 @@ public final class MainActivity extends AppCompatActivity {
       case ROOT_DENIED -> R.string.permission_scope_root_denied;
       case ROOT_TIMEOUT -> R.string.permission_scope_root_timeout;
       case ROOT_FAILED -> R.string.permission_scope_root_failed;
-      case OFF -> 0;
+      case OFF, ADDED -> 0;
     };
     permissionScopeStatus.setVisibility(message == 0 ? View.GONE : View.VISIBLE);
     if (message != 0) permissionScopeStatus.setText(message);
@@ -790,7 +777,6 @@ public final class MainActivity extends AppCompatActivity {
       case CONNECTING -> R.string.bluetooth_scope_connecting;
       case MISSING -> R.string.bluetooth_scope_missing;
       case REQUESTING -> R.string.bluetooth_scope_requesting;
-      case ADDED -> R.string.bluetooth_scope_added;
       case FAILED -> R.string.bluetooth_scope_failed;
       case UNAVAILABLE -> R.string.bluetooth_scope_unavailable;
       case ROOT_PENDING -> R.string.bluetooth_scope_root_pending;
@@ -798,7 +784,7 @@ public final class MainActivity extends AppCompatActivity {
       case ROOT_DENIED -> R.string.bluetooth_scope_root_denied;
       case ROOT_TIMEOUT -> R.string.bluetooth_scope_root_timeout;
       case ROOT_FAILED -> R.string.bluetooth_scope_root_failed;
-      case OFF -> 0;
+      case OFF, ADDED -> 0;
     };
     bluetoothScopeStatus.setVisibility(message == 0 ? View.GONE : View.VISIBLE);
     if (message != 0) bluetoothScopeStatus.setText(message);

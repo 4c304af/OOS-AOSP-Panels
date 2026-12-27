@@ -33,7 +33,6 @@
     <string name="permission_scope_connecting">Connecting to LSPosed…</string>
     <string name="permission_scope_requesting">Approve the LSPosed prompt to add Permission Controller. If no prompt appears, check your notifications.</string>
     <string name="permission_scope_missing">Permission Controller still needs to be added. Tap Continue setup, then approve the LSPosed and root prompts to apply the change automatically.</string>
-    <string name="permission_scope_added">Permission Controller is in scope.</string>
     <string name="permission_scope_failed">Setup is not complete. Tap Continue setup to retry, or select Permission Controller in this module’s scope in LSPosed, then return here and turn this switch off and on again to apply.</string>
     <string name="permission_scope_unavailable">LSPosed is not connected. Enable this module, then reopen this app. If it still cannot connect, select Permission Controller in the module’s scope manually and restart your phone.</string>
     <string name="permission_scope_root_pending">Applying the change. If your root manager shows a prompt, allow this module to use root access.</string>
@@ -178,7 +177,6 @@
     <string name="bluetooth_scope_connecting">Connecting to LSPosed…</string>
     <string name="bluetooth_scope_requesting">Approve the LSPosed prompt to add Settings and Wireless Settings. If no prompt appears, check your notifications.</string>
     <string name="bluetooth_scope_missing">Settings and Wireless Settings need to be in the module’s scope. Tap Continue setup and follow the LSPosed and root prompts.</string>
-    <string name="bluetooth_scope_added">Settings and Wireless Settings are in scope.</string>
     <string name="bluetooth_scope_failed">Setup is not complete. Tap Continue setup to retry, or select Settings and Wireless Settings in this module’s scope in LSPosed, then return here and turn this switch off and on again to apply.</string>
     <string name="bluetooth_scope_unavailable">LSPosed is not connected. Enable this module and reopen this app. You can also select Settings and Wireless Settings in its scope manually, then restart your phone.</string>
     <string name="bluetooth_scope_root_pending">Applying the change to Settings. Allow root access if prompted. Bluetooth connections will stay active.</string>
@@ -190,6 +188,9 @@
     <string name="launcher_icons">Refresh icon pack colors</string>
     <string name="launcher_icons_desc">Match system colors and light or dark mode, including custom icons</string>
     <string name="launcher_shape">Home screen icon shape</string>
+    <string name="shape_title">Shape</string>
+    <string name="shape_default">Default</string>
+    <string name="shape_save">Save</string>
     <string-array name="launcher_shapes">
         <item>System default</item>
         <item>Circle</item>
@@ -202,7 +203,6 @@
         <item>Ghost</item>
     </string-array>
     <string name="launcher_scope_requesting">Approve System Launcher in the LSPosed scope request.</string>
-    <string name="launcher_scope_ready">In scope. Restart the launcher once after setup.</string>
     <string name="launcher_scope_setup">Tap Continue setup to add System Launcher, or select it in the module scope in LSPosed.</string>
     <string name="restart_permission">Restart controller</string>
     <string name="restart_bluetooth">Restart settings apps</string>
@@ -213,7 +213,6 @@
     <string name="screenshot_preview">AOSP screenshot preview</string>
     <string name="screenshot_desc">Show a thumbnail and quick actions after capture</string>
     <string name="screenshot_scope_requesting">Approve Screenshot in the LSPosed scope request.</string>
-    <string name="screenshot_scope_ready">In scope. Restart Screenshot once after setup.</string>
     <string name="screenshot_scope_setup">Tap Continue setup to add Screenshot to the module scope.</string>
     <string name="restart_screenshot">Restart Screenshot</string>
     <string name="screenshot_restarted">The change will take effect with the next screenshot.</string>

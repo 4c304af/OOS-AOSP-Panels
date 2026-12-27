@@ -160,6 +160,34 @@ public class ReleaseDialogsTest {
       AlertDialog full = dialog(activity, "license-full");
       assertTrue(message(full).contains("GNU GENERAL PUBLIC LICENSE"));
       assertTrue(message(full).contains("END OF TERMS AND CONDITIONS"));
+      assertEquals(activity.getString(R.string.close), full.getButton(AlertDialog.BUTTON_POSITIVE).getText());
+      full.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+      ShadowLooper.idleMainLooper();
+      assertFalse(full.isShowing());
+    }
+  }
+
+  @Test public void singleCloseActionReplacesRetryWhenTheInstalledVersionIsCurrent() throws Exception {
+    try (var ui = Robolectric.buildActivity(MainActivity.class).setup().visible()) {
+      MainActivity app = ui.get();
+      finishCheck(app);
+      ShadowGitHubUpdates.response = new GitHubUpdates.Result(GitHubUpdates.Status.FAILED, null);
+      button(app, R.string.check_updates).performClick();
+      finishCheck(app);
+      AlertDialog prompt = dialog(app, UpdateCheckDialog.TAG);
+      var action = prompt.getButton(AlertDialog.BUTTON_POSITIVE);
+      assertEquals(app.getString(R.string.update_retry), action.getText());
+      assertEquals(View.VISIBLE, prompt.getButton(AlertDialog.BUTTON_NEGATIVE).getVisibility());
+      ShadowGitHubUpdates.response = new GitHubUpdates.Result(GitHubUpdates.Status.CURRENT, null);
+      action.performClick();
+      finishCheck(app);
+      assertEquals(app.getString(R.string.close), action.getText());
+      assertEquals(View.GONE, prompt.getButton(AlertDialog.BUTTON_NEGATIVE).getVisibility());
+      int requests = ShadowGitHubUpdates.calls.get();
+      action.performClick();
+      ShadowLooper.idleMainLooper();
+      assertFalse(prompt.isShowing());
+      assertEquals(requests, ShadowGitHubUpdates.calls.get());
     }
   }
 

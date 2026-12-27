@@ -30,7 +30,6 @@
     <string name="permission_scope_connecting">正在连接 LSPosed…</string>
     <string name="permission_scope_requesting">请按照 LSPosed 的提示，允许加入“权限控制器”。如果没有看到提示，请查看通知栏。</string>
     <string name="permission_scope_missing">还需要加入“权限控制器”。点“继续设置”，依次同意 LSPosed 与 root 提示，模块就会自动应用。</string>
-    <string name="permission_scope_added">「权限控制器」已加入作用域。</string>
     <string name="permission_scope_failed">尚未完成设置。点“继续设置”重试，或到 LSPosed 中此模块的作用域勾选“权限控制器”，再回来关闭并重新打开此开关以应用。</string>
     <string name="permission_scope_unavailable">尚未连上 LSPosed。请启用此模块，再重新打开本 App。如果仍无法连接，可手动勾选“权限控制器”作用域后重启手机。</string>
     <string name="permission_scope_root_pending">正在应用设置。如果 root 管理器弹出提示，请允许本模块获取 root 权限。</string>
@@ -175,7 +174,6 @@
     <string name="bluetooth_scope_connecting">正在连接 LSPosed…</string>
     <string name="bluetooth_scope_requesting">请按照 LSPosed 的提示，允许加入“设置”与“无线设置”。如果没有看到提示，请查看通知栏。</string>
     <string name="bluetooth_scope_missing">需要将“设置”与“无线设置”加入作用域。点“继续设置”，依次同意 LSPosed 与 root 提示。</string>
-    <string name="bluetooth_scope_added">「设置」和「无线设置」已加入作用域。</string>
     <string name="bluetooth_scope_failed">尚未完成设置。点“继续设置”重试，或到 LSPosed 中此模块的作用域勾选“设置”与“无线设置”，再回来关闭并重新打开此开关以应用。</string>
     <string name="bluetooth_scope_unavailable">尚未连上 LSPosed。请启用此模块，再重新打开本 App。也可以手动勾选“设置”与“无线设置”作用域后重启手机。</string>
     <string name="bluetooth_scope_root_pending">正在应用到设置 App。如果 root 管理器弹出提示，请允许授权。蓝牙连接会保持。</string>
@@ -187,6 +185,9 @@
     <string name="launcher_icons">更新图标包配色</string>
     <string name="launcher_icons_desc">跟随主题色和深浅模式更新，包括单独设置的图标</string>
     <string name="launcher_shape">桌面图标形状</string>
+    <string name="shape_title">形状</string>
+    <string name="shape_default">默认</string>
+    <string name="shape_save">保存</string>
     <string-array name="launcher_shapes">
         <item>跟随系统</item>
         <item>圆形</item>
@@ -199,7 +200,6 @@
         <item>小幽灵</item>
     </string-array>
     <string name="launcher_scope_requesting">请在 LSPosed 的作用域请求中允许“系统桌面”。</string>
-    <string name="launcher_scope_ready">已加入作用域，首次设置后请重启桌面。</string>
     <string name="launcher_scope_setup">点按“继续设置”，或在 LSPosed 的模块作用域中勾选“系统桌面”。</string>
     <string name="restart_permission">重启权限控制器</string>
     <string name="restart_bluetooth">重启设置与无线设置</string>
@@ -210,7 +210,6 @@
     <string name="screenshot_preview">AOSP 截屏预览</string>
     <string name="screenshot_desc">截图后显示缩略图和快捷操作</string>
     <string name="screenshot_scope_requesting">请在 LSPosed 的作用域请求中允许“截屏”。</string>
-    <string name="screenshot_scope_ready">已加入作用域，首次设置后请重启截屏。</string>
     <string name="screenshot_scope_setup">请点按“继续设置”，将“截屏”加入模块作用域。</string>
     <string name="restart_screenshot">重启截屏</string>
     <string name="screenshot_restarted">下次截屏时生效。</string>
