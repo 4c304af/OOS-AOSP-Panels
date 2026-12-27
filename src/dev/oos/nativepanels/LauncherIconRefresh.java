@@ -19,11 +19,12 @@ import java.io.File;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 
-/** Refreshes the OOS launcher's rendered icons after the icon pack's color inputs change. */
+/** Refreshes the OOS launcher cache after a mask or icon pack palette change. */
 final class LauncherIconRefresh implements ComponentCallbacks {
   static final String PACKAGE = "com.android.launcher";
   // Earlier releases marked the palette applied without invalidating the source drawable.
   private static final String LAST = "applied_source_palette";
+  private static final String LAST_SHAPE = "applied_icon_shape";
   private static final int[] COLORS = {
       android.R.color.system_accent1_100, android.R.color.system_accent1_500, android.R.color.system_accent1_900,
       android.R.color.system_accent2_100, android.R.color.system_accent2_500, android.R.color.system_accent2_900,
@@ -82,6 +83,9 @@ final class LauncherIconRefresh implements ComponentCallbacks {
     OosIcons icons = new OosIcons(loader);
     Method resume = loader.loadClass("com.android.launcher.Launcher").getDeclaredMethod("onResume");
     LauncherIconSource source = new LauncherIconSource(new File("/data/oplus/uxicons/choose"));
+    // The model can start creating icons before the launcher's first onResume.
+    Bundle initial = HostPreferences.snapshot(HostPreferences.open(module), CombinedQsSettings.LAUNCHER_SHAPE);
+    if (initial != null) source.setShape(LauncherIconShape.parse(initial.getString(CombinedQsSettings.LAUNCHER_SHAPE)));
     source.install(module, loader);
     module.hook(resume).setId("native-panels:launcher-icon-refresh").intercept(new XposedInterface.Hooker() {
       private LauncherIconRefresh watcher;
@@ -108,12 +112,14 @@ final class LauncherIconRefresh implements ComponentCallbacks {
   private final Handler main = new Handler(Looper.getMainLooper());
   private final Runnable refresh = this::refreshIfNeeded;
   private boolean enabled;
+  private boolean shapeChanged;
   private boolean settingKnown;
   private boolean observing;
   private SharedPreferences remote;
   // SharedPreferences keeps weak listeners. Keep this one alive with the launcher hook.
   private final SharedPreferences.OnSharedPreferenceChangeListener remoteObserver = (preferences, key) -> {
-    if (key == null || CombinedQsSettings.LAUNCHER_ICONS.equals(key)) main.post(this::readSetting);
+    if (key == null || CombinedQsSettings.LAUNCHER_ICONS.equals(key)
+        || CombinedQsSettings.LAUNCHER_SHAPE.equals(key)) main.post(this::readSetting);
   };
   private final ContentObserver settingObserver = new ContentObserver(main) {
     @Override public void onChange(boolean selfChange) { readSetting(); }
@@ -149,10 +155,19 @@ final class LauncherIconRefresh implements ComponentCallbacks {
 
   private void readSetting() {
     Bundle setting = HostPreferences.read(remote, app, CombinedQsSettings.LAUNCHER_URI,
-        CombinedQsSettings.LAUNCHER_ICONS);
+        CombinedQsSettings.LAUNCHER_ICONS, CombinedQsSettings.LAUNCHER_SHAPE);
     try {
-      setEnabled(setting != null && setting.getBoolean(CombinedQsSettings.LAUNCHER_ICONS));
-      settingKnown = setting != null;
+      if (setting == null) {
+        settingKnown = false;
+        return;
+      }
+      LauncherIconShape next = LauncherIconShape.parse(setting.getString(CombinedQsSettings.LAUNCHER_SHAPE));
+      // Icons can be loaded before the first onResume. Compare both the in-memory source
+      // and the persistent cache, including when the user resets while the launcher is dead.
+      shapeChanged |= source.setShape(next)
+          || !next.name().equals(prefs.getString(LAST_SHAPE, LauncherIconShape.SYSTEM.name()));
+      setEnabled(setting.getBoolean(CombinedQsSettings.LAUNCHER_ICONS));
+      settingKnown = true;
     } catch (RuntimeException | LinkageError unavailable) {
       // The observer may run outside the protected onResume hook. Retry on the next resume.
       settingKnown = false;
@@ -183,33 +198,35 @@ final class LauncherIconRefresh implements ComponentCallbacks {
   @Override public void onLowMemory() {}
 
   private void schedule() {
-    if (!enabled) return;
+    if (!enabled && !shapeChanged) return;
     main.removeCallbacks(refresh);
     main.postDelayed(refresh, 300);
   }
 
   void refreshIfNeeded() {
-    if (!enabled) return;
+    if (!enabled && !shapeChanged) return;
     try {
-      Resources res = app.getResources();
-      Configuration config = res.getConfiguration();
-      String pack = icons.pack(config);
-      if (pack == null && !source.hasEdits()) {
-        source.setPalette(null);
-        if (prefs.contains(LAST)) prefs.edit().remove(LAST).apply();
-        return;
-      }
-      // Refresh once after upgrading even if the old launcher last recorded these same colors.
-      StringBuilder key = new StringBuilder("2/").append(pack == null ? "individual" : "pack:" + pack)
-          .append('/').append(config.uiMode & Configuration.UI_MODE_NIGHT_MASK);
-      for (int id : COLORS) key.append('/').append(res.getColor(id, null));
-      String signature = key.toString();
+      String signature = enabled ? palette() : null;
       source.setPalette(signature);
-      if (!signature.equals(prefs.getString(LAST, null)) && icons.reload()) {
-        prefs.edit().putString(LAST, signature).apply();
+      if (signature == null && prefs.contains(LAST)) prefs.edit().remove(LAST).apply();
+      if ((shapeChanged || (signature != null && !signature.equals(prefs.getString(LAST, null))))
+          && icons.reload()) {
+        prefs.edit().putString(LAST, signature).putString(LAST_SHAPE, source.shape().name()).apply();
+        shapeChanged = false;
       }
     } catch (ReflectiveOperationException | RuntimeException | LinkageError unavailable) {
       // Leave the previous signature in place so a later resume can retry.
     }
+  }
+
+  private String palette() throws ReflectiveOperationException {
+    Resources res = app.getResources();
+    Configuration config = res.getConfiguration();
+    String pack = icons.pack(config);
+    if (pack == null && !source.hasEdits()) return null;
+    StringBuilder key = new StringBuilder("2/").append(pack == null ? "individual" : "pack:" + pack)
+        .append('/').append(config.uiMode & Configuration.UI_MODE_NIGHT_MASK);
+    for (int id : COLORS) key.append('/').append(res.getColor(id, null));
+    return key.toString();
   }
 }

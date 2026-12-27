@@ -260,7 +260,9 @@ class OptionalSettingsScope {
   }
 
   private boolean enabled() {
-    return CombinedQsSettings.enabled(context, preference);
+    return CombinedQsSettings.enabled(context, preference)
+        || (CombinedQsSettings.LAUNCHER_ICONS.equals(preference)
+            && LauncherIconShape.read(context) != LauncherIconShape.SYSTEM);
   }
 
   private void cancelPending() {

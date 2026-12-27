@@ -187,6 +187,18 @@
     <string name="bluetooth_scope_retry">继续设置</string>
     <string name="launcher_icons">更新图标包配色</string>
     <string name="launcher_icons_desc">跟随主题色和深浅模式更新，包括单独设置的图标</string>
+    <string name="launcher_shape">桌面图标形状</string>
+    <string-array name="launcher_shapes">
+        <item>跟随系统</item>
+        <item>圆形</item>
+        <item>圆角方形</item>
+        <item>方圆形</item>
+        <item>方形</item>
+        <item>四瓣饼干</item>
+        <item>七瓣饼干</item>
+        <item>拱形</item>
+        <item>小幽灵</item>
+    </string-array>
     <string name="launcher_scope_requesting">请在 LSPosed 的作用域请求中允许“系统桌面”。</string>
     <string name="launcher_scope_ready">已加入作用域，首次设置后请重启桌面。</string>
     <string name="launcher_scope_setup">点按“继续设置”，或在 LSPosed 的模块作用域中勾选“系统桌面”。</string>

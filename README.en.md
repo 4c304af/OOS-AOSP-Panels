@@ -16,7 +16,7 @@
 | Lock screen | Group extra notification icons in a pill. Give the bottom notification pill a solid background that matches the theme |
 | Screenshots | AOSP preview with options to hide Mind Space and add a delete button |
 | Clipboard | AOSP preview and an option to hide clipboard access notices for App Services and Link to Windows |
-| System and home screen | Android permission dialogs, Bluetooth device details and keyboard picker. Icon packs follow the system color palette and light or dark mode |
+| System and home screen | Android permission dialogs, Bluetooth device details, keyboard picker and home screen icon shapes. Icon packs follow the system color palette and light or dark mode |
 
 ## License
 

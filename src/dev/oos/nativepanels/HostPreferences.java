@@ -25,6 +25,10 @@ final class HostPreferences {
       var values = remote.getAll();
       Bundle result = new Bundle();
       for (String key : keys) {
+        if (CombinedQsSettings.LAUNCHER_SHAPE.equals(key)) {
+          result.putString(key, LauncherIconShape.parse(values.get(key)).name());
+          continue;
+        }
         if (!(values.get(key) instanceof Boolean value)) return null;
         result.putBoolean(key, value);
       }

@@ -48,7 +48,7 @@ final class SettingsPublisher implements XposedServiceHelper.OnServiceListener,
   }
 
   @Override public void onSharedPreferenceChanged(SharedPreferences prefs, String key) {
-    if (key == null || KEYS.contains(key)) publish(true);
+    if (key == null || KEYS.contains(key) || CombinedQsSettings.LAUNCHER_SHAPE.equals(key)) publish(true);
   }
 
   void retryIfNeeded() {
@@ -75,6 +75,9 @@ final class SettingsPublisher implements XposedServiceHelper.OnServiceListener,
         // Service 101 updates its in-memory copy even when the IPC commit fails.
         if (state == State.FAILED || !Boolean.valueOf(value).equals(before.get(key))) editor.putBoolean(key, value);
       }
+      String key = CombinedQsSettings.LAUNCHER_SHAPE;
+      String shape = LauncherIconShape.parse(local.getString(key, null)).name();
+      if (state == State.FAILED || !shape.equals(before.get(key))) editor.putString(key, shape);
       state = editor.commit() ? State.SYNCED : State.FAILED;
       if (state == State.FAILED) Log.w(TAG, "Could not commit LSPosed settings");
     } catch (RuntimeException | LinkageError unavailable) {

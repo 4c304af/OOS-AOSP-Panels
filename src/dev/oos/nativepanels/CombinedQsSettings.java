@@ -21,6 +21,7 @@ final class CombinedQsSettings {
   }
   static final Uri SCREENSHOT_URI = Uri.parse("content://dev.oos.nativepanels.screenshot");
   static final String LAUNCHER_ICONS = "launcher_monet_icons";
+  static final String LAUNCHER_SHAPE = "launcher_icon_shape";
   static boolean standalone(String key) {
     return HOME_BATTERY.equals(key) || PERMISSION_DIALOG.equals(key)
         || BLUETOOTH_DETAILS.equals(key) || ABOUT_PHONE.equals(key) || LAUNCHER_ICONS.equals(key)

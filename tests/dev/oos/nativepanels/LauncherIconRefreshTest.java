@@ -196,6 +196,70 @@ public class LauncherIconRefreshTest {
     assertEquals(1, reloads);
   }
 
+  @Test public void shapeChangesAndResetReloadEvenWithoutMonetOrAPack() {
+    pack = null;
+    String key = CombinedQsSettings.LAUNCHER_SHAPE;
+    var remote = context.getSharedPreferences("test.remote", Context.MODE_PRIVATE);
+    remote.edit().putBoolean(CombinedQsSettings.LAUNCHER_ICONS, false).putString(key, "CIRCLE").commit();
+    var framework = HostPreferencesTest.framework(XposedInterface.PROP_CAP_REMOTE, () -> remote);
+    ready = false;
+    watcher.resume(framework);
+    settle();
+    assertEquals(0, reloads);
+    ready = true;
+    watcher.resume(framework);
+    settle();
+    assertEquals(1, reloads);
+    watcher.resume(framework);
+    settle();
+    assertEquals(1, reloads);
+    remote.edit().putString(key, "SQUIRCLE").commit();
+    settle();
+    assertEquals(2, reloads);
+    remote.edit().putString(key, "SYSTEM").commit();
+    settle();
+    assertEquals(3, reloads);
+    remote.edit().putString(key, "unknown").commit();
+    settle();
+    assertEquals(3, reloads);
+  }
+
+  @Test public void shapeAndPaletteUpdatesShareOneCacheReload() {
+    var remote = context.getSharedPreferences("test.remote", Context.MODE_PRIVATE);
+    remote.edit().putBoolean(CombinedQsSettings.LAUNCHER_ICONS, true)
+        .putString(CombinedQsSettings.LAUNCHER_SHAPE, "ARCH").commit();
+    watcher.resume(HostPreferencesTest.framework(XposedInterface.PROP_CAP_REMOTE, () -> remote));
+    settle();
+    assertEquals(1, reloads);
+    accent++;
+    watcher.onConfigurationChanged(context.getResources().getConfiguration());
+    remote.edit().putString(CombinedQsSettings.LAUNCHER_SHAPE, "GHOSTISH").commit();
+    settle();
+    assertEquals(2, reloads);
+  }
+
+  @Test public void coldStartReusesMatchingCacheAndResetsWhileLauncherWasStopped() {
+    var remote = context.getSharedPreferences("test.remote", Context.MODE_PRIVATE);
+    String key = CombinedQsSettings.LAUNCHER_SHAPE;
+    remote.edit().putBoolean(CombinedQsSettings.LAUNCHER_ICONS, false).putString(key, "CIRCLE").commit();
+    var framework = HostPreferencesTest.framework(XposedInterface.PROP_CAP_REMOTE, () -> remote);
+    source.setShape(LauncherIconShape.CIRCLE);
+    watcher.resume(framework);
+    settle();
+    assertEquals(1, reloads);
+    var warm = new LauncherIconSource(choices);
+    warm.setShape(LauncherIconShape.CIRCLE);
+    new LauncherIconRefresh(context, icons, warm).resume(framework);
+    settle();
+    assertEquals(1, reloads);
+    var reset = context.getSharedPreferences("test.reset", Context.MODE_PRIVATE);
+    reset.edit().putBoolean(CombinedQsSettings.LAUNCHER_ICONS, false).putString(key, "SYSTEM").commit();
+    new LauncherIconRefresh(context, icons, new LauncherIconSource(choices)).resume(
+        HostPreferencesTest.framework(XposedInterface.PROP_CAP_REMOTE, () -> reset));
+    settle();
+    assertEquals(2, reloads);
+  }
+
   @Test public void individualEditUsesItsOwnPackAndSourceAfterPaletteChangesEvenOnStockTheme() throws Exception {
     pack = null;
     ComponentName component = new ComponentName("example.edited", "example.edited.Home");
@@ -332,9 +396,12 @@ public class LauncherIconRefreshTest {
     shadowOf(context.getPackageManager()).installPackage(info);
     String key = CombinedQsSettings.LAUNCHER_ICONS;
     assertTrue(CombinedQsSettings.setEnabled(context, key, true));
+    assertTrue(LauncherIconShape.ROUNDED_SQUARE.save(context));
     try {
       ShadowBinder.setCallingUid(info.applicationInfo.uid);
-      assertTrue(context.getContentResolver().call(CombinedQsSettings.LAUNCHER_URI, key, null, null).getBoolean(key));
+      var result = context.getContentResolver().call(CombinedQsSettings.LAUNCHER_URI, key, null, null);
+      assertTrue(result.getBoolean(key));
+      assertEquals("ROUNDED_SQUARE", result.getString(CombinedQsSettings.LAUNCHER_SHAPE));
       assertThrows(IllegalArgumentException.class, () -> provider.call(CombinedQsSettings.BLUETOOTH_DETAILS, null, null));
       ShadowBinder.setCallingUid(10432);
       assertThrows(SecurityException.class, () -> provider.call(key, null, null));

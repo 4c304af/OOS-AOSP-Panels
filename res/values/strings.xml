@@ -190,6 +190,18 @@
     <string name="bluetooth_scope_retry">Continue setup</string>
     <string name="launcher_icons">Refresh icon pack colors</string>
     <string name="launcher_icons_desc">Match system colors and light or dark mode, including custom icons</string>
+    <string name="launcher_shape">Home screen icon shape</string>
+    <string-array name="launcher_shapes">
+        <item>System default</item>
+        <item>Circle</item>
+        <item>Rounded square</item>
+        <item>Squircle</item>
+        <item>Square</item>
+        <item>4-sided cookie</item>
+        <item>7-sided cookie</item>
+        <item>Arch</item>
+        <item>Ghost</item>
+    </string-array>
     <string name="launcher_scope_requesting">Approve System Launcher in the LSPosed scope request.</string>
     <string name="launcher_scope_ready">In scope. Restart the launcher once after setup.</string>
     <string name="launcher_scope_setup">Tap Continue setup to add System Launcher, or select it in the module scope in LSPosed.</string>

@@ -5,6 +5,8 @@ import android.content.Context;
 import android.content.pm.LauncherActivityInfo;
 import android.content.pm.PackageManager;
 import android.content.res.Resources;
+import android.graphics.Path;
+import android.graphics.drawable.AdaptiveIconDrawable;
 import android.graphics.drawable.Drawable;
 import android.os.Process;
 import android.os.UserHandle;
@@ -22,12 +24,23 @@ final class LauncherIconSource {
   private static final ComponentName DIALER = ComponentName.unflattenFromString("com.android.contacts/.DialtactsActivityAlias");
   private final File choices;
   private final ThreadLocal<OverrideIcon> drawing = new ThreadLocal<>();
-  private record OverrideIcon(ComponentName component, Drawable drawable) {}
+  private record OverrideIcon(ComponentName component, Drawable drawable, Path mask) {}
+  private volatile Path mask;
+  private LauncherIconShape shape = LauncherIconShape.SYSTEM;
   private record Target(UserHandle user, ComponentName component) {}
   private record Palette(String signature, Set<Target> cleared) {}
   private volatile Palette palette;
 
   LauncherIconSource(File choices) { this.choices = choices; }
+
+  LauncherIconShape shape() { return shape; }
+
+  boolean setShape(LauncherIconShape next) {
+    if (shape == next) return false;
+    mask = next.mask();
+    shape = next;
+    return true;
+  }
 
   void setPalette(String signature) {
     Palette current = palette;
@@ -72,6 +85,11 @@ final class LauncherIconSource {
     Method clear = Reflect.method(loader.loadClass("com.oplus.icon.OplusUxIconManager"),
         "clearCachedIconForActivity", PackageManager.class, ComponentName.class);
     module.deoptimize(load);
+    module.installPart("launcher-icon-shape", () -> {
+      Method render = Reflect.method(loader.loadClass("com.oplus.basecommon.util.BitmapUtils"),
+          "drawable2Bitmap", Drawable.class, int.class, int.class, boolean.class);
+      module.hook(render).setId("native-panels:launcher-icon-shape").intercept(this::renderIcon);
+    });
     module.hook(getActivityIcon).setId("native-panels:edited-launcher-icon").intercept(this::activityIcon);
     module.hook(load).setId("native-panels:launcher-icon-source").intercept(chain -> {
       LauncherActivityInfo info = (LauncherActivityInfo) chain.getArg(1);
@@ -82,14 +100,25 @@ final class LauncherIconSource {
 
   Object activityIcon(XposedInterface.Chain chain) throws Throwable {
     OverrideIcon edited = drawing.get();
-    if (edited != null && edited.component.equals(chain.getArg(0))) return edited.drawable;
+    if (edited != null && edited.drawable != null && edited.component.equals(chain.getArg(0))) return edited.drawable;
     return chain.proceed();
+  }
+
+  Object renderIcon(XposedInterface.Chain chain) throws Throwable {
+    OverrideIcon current = drawing.get();
+    if (current == null || current.mask == null || !(chain.getArg(0) instanceof AdaptiveIconDrawable icon))
+      return chain.proceed();
+    Drawable shaped = LauncherIconMask.apply(icon, current.mask);
+    if (shaped == icon) return chain.proceed();
+    Object[] args = chain.getArgs().toArray();
+    args[0] = shaped;
+    return chain.proceed(args);
   }
 
   Object loadIcon(XposedInterface.Chain chain, Context context, UserHandle user, ComponentName component,
       Method clear) throws Throwable {
     Palette current = palette;
-    OverrideIcon replacement = null;
+    Drawable replacement = null;
     if (current != null && component != null && context != null) {
       Target target = new Target(user, component);
       // OplusLauncherModel.onAppIconUpdated evicts this framework cache before binding.
@@ -104,13 +133,13 @@ final class LauncherIconSource {
         // A saved pack selection can still supply a fresh drawable.
       }
       if (Process.myUserHandle().equals(user)) {
-        Drawable drawable = edited(context, component);
-        if (drawable != null) replacement = new OverrideIcon(component, drawable);
+        replacement = edited(context, component);
       }
     }
     OverrideIcon previous = drawing.get();
-    if (previous == null && replacement == null) return chain.proceed();
-    drawing.set(replacement);
+    Path currentMask = mask;
+    if (previous == null && replacement == null && currentMask == null) return chain.proceed();
+    drawing.set(new OverrideIcon(component, replacement, currentMask));
     try { return chain.proceed(); }
     finally {
       if (previous == null) drawing.remove();

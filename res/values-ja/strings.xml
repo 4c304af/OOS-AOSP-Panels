@@ -188,6 +188,18 @@
     <string name="bluetooth_scope_retry">設定を続ける</string>
     <string name="launcher_icons">アイコンパックの配色を更新</string>
     <string name="launcher_icons_desc">配色やダークモードの変更を個別指定のアイコンにも反映</string>
+    <string name="launcher_shape">ホーム画面のアイコンの形</string>
+    <string-array name="launcher_shapes">
+        <item>システムのデフォルト</item>
+        <item>円</item>
+        <item>角丸四角形</item>
+        <item>スクワークル</item>
+        <item>正方形</item>
+        <item>クッキー（4 つの山）</item>
+        <item>クッキー（7 つの山）</item>
+        <item>アーチ</item>
+        <item>おばけ</item>
+    </string-array>
     <string name="launcher_scope_requesting">LSPosed のスコープ追加画面で「システムランチャー」を許可してください。</string>
     <string name="launcher_scope_ready">追加済みです。初回はランチャーを再起動してください。</string>
     <string name="launcher_scope_setup">「設定を続ける」をタップするか、LSPosed のモジュールのスコープで「システムランチャー」を選択してください。</string>

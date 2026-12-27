@@ -2,8 +2,14 @@ package dev.oos.nativepanels;
 
 import android.content.*;
 import android.content.res.ColorStateList;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.Typeface;
+import android.graphics.drawable.BitmapDrawable;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.text.LineBreakConfig;
 import android.os.*;
@@ -530,6 +536,7 @@ public final class MainActivity extends AppCompatActivity {
     line.addView(toggle, new LinearLayout.LayoutParams(-2, dp(48)));
     body.addView(line);
     if (Protocol.LOCK_OVERFLOW.equals(key)) addNotificationTest(body);
+    if (CombinedQsSettings.LAUNCHER_ICONS.equals(key)) addLauncherShape(body);
     String scope = switch (key) {
       case CombinedQsSettings.PERMISSION_DIALOG -> "permission";
       case CombinedQsSettings.BLUETOOTH_DETAILS -> "bluetooth";
@@ -539,6 +546,78 @@ public final class MainActivity extends AppCompatActivity {
     };
     if (scope != null) addScopeControls(body, scope);
     addItem(list, body);
+  }
+
+  private void addLauncherShape(LinearLayout body) {
+    String[] labels = getResources().getStringArray(R.array.launcher_shapes);
+    LinearLayout line = row();
+    line.setTag(CombinedQsSettings.LAUNCHER_SHAPE);
+    line.setMinimumHeight(dp(64));
+    line.setPaddingRelative(dp(22), dp(8), dp(20), dp(8));
+    ImageView preview = new ImageView(this);
+    line.addView(preview, new LinearLayout.LayoutParams(dp(24), dp(24)));
+    LinearLayout text = column();
+    text.setPaddingRelative(dp(18), 0, dp(8), 0);
+    MaterialTextView title = label(getString(R.string.launcher_shape), 16, false);
+    wrapText(title);
+    text.addView(title);
+    MaterialTextView value = supportingText("");
+    text.addView(value);
+    line.addView(text, new LinearLayout.LayoutParams(0, -2, 1));
+    line.addView(icon(R.drawable.ic_chevron_end, color(com.google.android.material.R.attr.colorOnSurfaceVariant)),
+        new LinearLayout.LayoutParams(dp(24), dp(24)));
+    Runnable update = () -> {
+      LauncherIconShape current = LauncherIconShape.read(this);
+      value.setText(labels[current.ordinal()]);
+      preview.setImageDrawable(shapePreview(current));
+    };
+    update.run();
+    line.setOnClickListener(v -> {
+      LauncherIconShape current = LauncherIconShape.read(this);
+      LauncherIconShape[] options = LauncherIconShape.values();
+      MaterialAlertDialogBuilder dialog = new MaterialAlertDialogBuilder(this);
+      ArrayAdapter<String> choices = new ArrayAdapter<>(dialog.getContext(),
+          android.R.layout.simple_list_item_single_choice, labels) {
+        @Override public View getView(int position, View recycled, ViewGroup parent) {
+          TextView item = (TextView) super.getView(position, recycled, parent);
+          item.setCompoundDrawablesRelativeWithIntrinsicBounds(shapePreview(options[position]), null, null, null);
+          item.setCompoundDrawablePadding(dp(16));
+          item.setPaddingRelative(dp(24), dp(8), dp(20), dp(8));
+          return item;
+        }
+      };
+      dialog.setTitle(R.string.launcher_shape)
+          .setSingleChoiceItems(choices, current.ordinal(), (picker, index) -> {
+            picker.dismiss();
+            if (current == options[index]) return;
+            if (options[index].save(this)) {
+              update.run();
+              launcherScope.request();
+            } else Snackbar.make(scroll, R.string.combined_save_failed, Snackbar.LENGTH_LONG).show();
+          })
+          .setNegativeButton(android.R.string.cancel, null).show();
+    });
+    ripple(line);
+    body.addView(line);
+  }
+
+  private Drawable shapePreview(LauncherIconShape shape) {
+    int tint = color(androidx.appcompat.R.attr.colorPrimary);
+    Path path = shape.mask();
+    if (path == null) {
+      Drawable system = getDrawable(R.drawable.ic_combined_qs).mutate();
+      system.setTint(tint);
+      return system;
+    }
+    int size = dp(24);
+    Bitmap thumbnail = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+    Canvas canvas = new Canvas(thumbnail);
+    float scale = size / LauncherIconShape.SIZE;
+    canvas.scale(scale, scale);
+    Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+    fill.setColor(tint);
+    canvas.drawPath(path, fill);
+    return new BitmapDrawable(getResources(), thumbnail);
   }
 
   private void ripple(View view) {
