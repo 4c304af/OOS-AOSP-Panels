@@ -742,13 +742,17 @@ public class ScreenTest {
 
   @Test
   public void diagnosticHistoryRendersInTheLanguageOfTheReader() throws Exception {
-    Class<?> type = Class.forName("dev.oos.nativepanels.PanelRuntime$Event");
-    java.lang.reflect.Constructor<?> constructor = type.getDeclaredConstructor(int.class, Object[].class);
-    constructor.setAccessible(true);
-    Object name = constructor.newInstance(R.string.modes, new Object[0]);
-    Object event = constructor.newInstance(R.string.hook_state, new Object[]{name, true});
-    Method format = type.getDeclaredMethod("format", android.content.res.Resources.class);
-    format.setAccessible(true);
+    var app = org.robolectric.RuntimeEnvironment.getApplication();
+    try (TestSystemUiReceiver host = new TestSystemUiReceiver()) {
+      host.runtime.modesHook = true;
+      host.runtime.note(R.string.wifi_count, 7);
+      RuntimeReply reply = host.runtime.handleCommand(new android.content.Intent()
+          .putExtra("command", "set").putExtra("feature", "modes").putExtra("enabled", true));
+      assertNull(reply.failure());
+      assertEquals(1, reply.code());
+      DiagnosticSnapshot.remember(app, reply.report());
+    }
+    String payload = DiagnosticSnapshot.read(app).text();
     String[][] cases = {
       {"ja", "サイレント モードの置き換え：有効"},
       {"en", "Do Not Disturb shortcut replacement: On"},
@@ -758,9 +762,14 @@ public class ScreenTest {
     for (String[] pair : cases) {
       android.content.res.Configuration config = new android.content.res.Configuration();
       config.setLocale(java.util.Locale.forLanguageTag(pair[0]));
-      android.content.Context ctx = org.robolectric.RuntimeEnvironment.getApplication()
-          .createConfigurationContext(config);
-      assertEquals(pair[1], format.invoke(event, ctx.getResources()));
+      android.content.Context ctx = app.createConfigurationContext(config);
+      assertFalse(payload.contains(pair[1]));
+      String report = DiagnosticReport.render(ctx, payload);
+      assertTrue(report, report.contains(pair[1]));
+      assertTrue(report.contains(ctx.getString(R.string.status_header, ctx.getString(R.string.available))));
+      assertTrue(report.contains(ctx.getString(R.string.wifi_count, 7)));
+      assertTrue(report.contains(ctx.getString(R.string.home_battery)));
+      assertTrue(report.contains(ctx.getString(R.string.ime_status, ctx.getString(R.string.unreadable))));
     }
   }
 

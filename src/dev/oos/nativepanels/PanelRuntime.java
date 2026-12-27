@@ -13,6 +13,9 @@ import io.github.libxposed.api.XposedInterface;
 import java.lang.reflect.*;
 import java.util.List;
 import java.util.ArrayDeque;
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
 
 final class PanelRuntime {
   final ModuleEntry module;
@@ -45,7 +48,6 @@ final class PanelRuntime {
   Object internetManager;
   private Object mediaManager;
   private volatile Resources strings;
-  private Event last = new Event(R.string.not_tested);
   private final ArrayDeque<Event> history = new ArrayDeque<>();
   private boolean registered;
 
@@ -222,10 +224,8 @@ final class PanelRuntime {
     effective.putString(Protocol.FOOTER, notificationFooter.state());
     values.putBundle(Protocol.EFFECTIVE, effective);
     values.putBundle(Protocol.AVAILABLE, capabilities);
-    final String readImeValue = imeValue;
-    final boolean readIme = imeReadable;
-    return RuntimeReply.withReport(code, values, () -> status() + "\n" + text(R.string.ime_status,
-        readIme ? String.valueOf(readImeValue) : text(R.string.unreadable)));
+    String ime = imeReadable ? String.valueOf(imeValue) : null;
+    return RuntimeReply.withReport(code, values, () -> status(true, ime));
   }
 
   private int restoreSettings(Bundle input) {
@@ -458,16 +458,16 @@ final class PanelRuntime {
       this.args = args;
     }
 
-    String format(Resources resources) {
-      Object[] display = args.clone();
-      for (int i = 0; i < display.length; i++) {
-        if (display[i] instanceof Boolean on) {
-          display[i] = resources.getString(on ? R.string.enabled_label : R.string.disabled_label);
-        } else if (display[i] instanceof Event entry) {
-          display[i] = entry.format(resources);
-        }
+    JSONArray encode() {
+      JSONArray values = new JSONArray();
+      for (Object arg : args) {
+        if (arg instanceof Event label) values.put(label.encode());
+        else if (arg instanceof String text) values.put(limit(text, 2048));
+        else values.put(arg);
       }
-      return resources.getString(id, display);
+      JSONArray event = new JSONArray().put(id).put(values);
+      if (trace != null) event.put(limit(trace, 4096));
+      return event;
     }
   }
 
@@ -497,7 +497,6 @@ final class PanelRuntime {
   }
 
   private synchronized void record(Event entry) {
-    last = entry;
     if (history.size() == 100) history.removeFirst();
     history.addLast(entry);
   }
@@ -548,27 +547,65 @@ final class PanelRuntime {
     }
   }
 
-  synchronized String status() {
-    Resources res = strings;
-    StringBuilder log = new StringBuilder();
-    for (Event entry : history) {
-      log.append(entry.format(res)).append('\n');
-      if (entry.trace != null) log.append(entry.trace).append('\n');
-      if (log.length() > 20000) log.delete(0, log.length() - 16000);
+  private static String limit(String text, int max) {
+    if (text.length() <= max) return text;
+    int end = Character.isHighSurrogate(text.charAt(max - 1)) ? max - 1 : max;
+    return text.substring(0, end) + "…";
+  }
+
+  String status() {
+    return status(false, null);
+  }
+
+  // Live replies and offline failure snapshots share the same resource-independent data.
+  private synchronized String status(boolean includeIme, String ime) {
+    try {
+      int panel = combinedQs.status;
+      JSONObject data = new JSONObject()
+          .put("graph", graph != null)
+          .put("hooks", new JSONArray().put(wifiHook).put(detailsHook).put(mediaHook)
+              .put(navigationHook).put(carrierHook).put(modesHook).put(channelsHook)
+              .put(flashlightHook).put(privacyHook).put(detailsHook && users.ready))
+          .put("channels", channels.report())
+          .put("clipboard", clipboard.report())
+          .put("toasts", clipboardToasts.report())
+          .put("overflow", overflow.report() + capsuleColors.report())
+          .put("panel", panel)
+          .put("setting", combinedQs.settingSource)
+          .put("footer", notificationFooter.report())
+          .put("battery", homeBattery.report())
+          .put("recording", recordingUi.report());
+      if (panel == R.string.combined_selected) {
+        data.put("expansion", combinedQs.expansion.report())
+            .put("layout", combinedQs.layout.report())
+            .put("editor", combinedQs.editor.report());
+      }
+      String error = combinedQs.error;
+      if (error != null) data.put("error", limit(error, 8192));
+      if (includeIme) data.put("ime", ime == null ? JSONObject.NULL : ime);
+
+      // Budget by encoded length, including escaped stack traces. Keep the newest whole events.
+      JSONArray events = new JSONArray();
+      int remaining = 20000;
+      for (var it = history.descendingIterator(); it.hasNext(); ) {
+        JSONArray entry = it.next().encode();
+        remaining -= entry.toString().length() + 1;
+        if (remaining < 0) break;
+        events.put(entry);
+      }
+      data.put("events", events);
+      String payload = DiagnosticSnapshot.PREFIX + data;
+      if (payload.length() > DiagnosticSnapshot.MAX_CHARS) {
+        data.remove("error");
+        data.remove("layout");
+        data.remove("expansion");
+        payload = DiagnosticSnapshot.PREFIX + data;
+        if (payload.length() > DiagnosticSnapshot.MAX_CHARS)
+          throw new IllegalStateException("Oversized SystemUI diagnostics");
+      }
+      return payload;
+    } catch (JSONException invalid) {
+      throw new IllegalStateException(invalid);
     }
-    return res.getString(R.string.app_name) + " " + BuildConfig.VERSION_NAME + "\n"
-        + res.getString(R.string.status_header, res.getString(graph == null ? R.string.missing : R.string.available)) + "\n"
-        + new Event(R.string.status_hooks, wifiHook, detailsHook, mediaHook, navigationHook, carrierHook,
-            modesHook, channelsHook, flashlightHook, privacyHook, detailsHook && users.ready).format(res) + "\n"
-        + channels.report() + "\n"
-        + clipboard.report() + "\n" + clipboardToasts.report() + "\n" + overflow.report() + capsuleColors.report() + "\n"
-        + res.getString(R.string.combined_qs) + " · " + res.getString(combinedQs.status) + "\n"
-        + "QS setting: " + combinedQs.settingSource + "\n"
-        + "Notification footer: " + notificationFooter.report() + "\n"
-        + (combinedQs.status == R.string.combined_selected ? combinedQs.expansion.report()
-            + combinedQs.layout.report() + "\n" + combinedQs.editor.report() + "\n" : "")
-        + res.getString(R.string.home_battery) + ": " + homeBattery.report() + "\n" + recordingUi.report() + "\n"
-        + (combinedQs.error == null ? "" : combinedQs.error + "\n")
-        + res.getString(R.string.last_result, last.format(res)) + "\n\n" + log;
   }
 }

@@ -1108,7 +1108,8 @@ public final class MainActivity extends AppCompatActivity {
     DiagnosticSnapshot.Record saved = DiagnosticSnapshot.read(this);
     if (saved == null) return getString(R.string.disconnected);
     String when = java.text.DateFormat.getDateTimeInstance().format(new java.util.Date(saved.time()));
-    return getString(R.string.disconnected) + "\n\n" + getString(R.string.saved_diagnostics, when) + "\n" + saved.text();
+    return getString(R.string.disconnected) + "\n\n" + getString(R.string.saved_diagnostics, when)
+        + "\n" + DiagnosticReport.render(this, saved.text());
   }
 
   private String diagnosticReport() {
@@ -1171,8 +1172,9 @@ public final class MainActivity extends AppCompatActivity {
               availableFeatures = Bundle.EMPTY;
             }
             if (connected && getResultData() != null) {
-              report = getResultData();
-              DiagnosticSnapshot.remember(context, report);
+              String payload = getResultData();
+              report = DiagnosticReport.render(MainActivity.this, payload);
+              DiagnosticSnapshot.remember(context, payload);
             } else report = offlineReport();
             updateState();
             if (restore != null) {

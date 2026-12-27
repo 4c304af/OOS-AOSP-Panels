@@ -79,9 +79,12 @@ public class ModuleUpdateTest {
       assertFalse(host.preferences.contains(key));
       assertFalse(rejected.values().getBundle(Protocol.AVAILABLE).getBoolean(key));
       host.selectCombinedQs();
-      // This host has no diagnostic resources. A formatting error must not undo or hide a write.
+      // The running host has no module resources. The app can still read its settings and events.
       RuntimeReply applied = host.runtime.handleCommand(enable);
-      assertNotNull(applied.failure());
+      assertNull(applied.failure());
+      var app = RuntimeEnvironment.getApplication();
+      assertTrue(DiagnosticReport.render(app, applied.report()).contains(app.getString(
+          R.string.hook_state, app.getString(R.string.qs_clock_seconds), app.getString(R.string.enabled_label))));
       assertEquals(1, applied.code());
       assertTrue(Protocol.hasLiveState(applied.values()));
       assertTrue(applied.values().getBoolean(key));

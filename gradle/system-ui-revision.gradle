@@ -22,14 +22,11 @@ def ids = file('gradle/system-ui-ids.txt').readLines('UTF-8').collectEntries { l
     def (resource, id) = line.split(' = ')
     [(resource.substring(resource.indexOf('/') + 1)): id]
 }
+// The running host retains compiled IDs. Diagnostic text is resolved in the current app,
+// and command resources are refreshed from the installed APK. Wording is not part of the ABI.
 strings.each { name ->
     if (!ids.containsKey(name)) throw new GradleException("Pin the SystemUI string ID for " + name)
     host["R.string." + name] = ids[name]
-}
-fileTree('res') { include 'values*/strings.xml' }.each { xml ->
-    new XmlParser().parse(xml).string.findAll { strings.contains(it.@name) }.each { node ->
-        host[xml.parentFile.name + '/' + node.@name] = node.text()
-    }
 }
 fileTree('resources/META-INF/xposed').each { host['xposed/' + it.name] = it.getText('UTF-8').trim() }
 def digest = MessageDigest.getInstance('SHA-256')

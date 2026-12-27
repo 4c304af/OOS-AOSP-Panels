@@ -8,6 +8,8 @@ import android.os.SystemClock;
 /** One recent report, accessible in the module even if the broadcast receiver is offline. */
 final class DiagnosticSnapshot {
   static final String SAVE = "save_diagnostics";
+  static final String PREFIX = "Shirasagi/1\n";
+  static final int MAX_CHARS = 48000;
   record Record(long time, String text) {}
 
   private static SharedPreferences file(Context c) {
@@ -16,7 +18,10 @@ final class DiagnosticSnapshot {
   static void remember(Context c, String text) {
     if (text == null || text.isEmpty()) return;
     SharedPreferences prefs = file(c);
-    String saved = text.substring(0, Math.min(text.length(), 24000));
+    // Older hosts sent plain text. A structured snapshot must never be cut mid-event.
+    boolean structured = text.startsWith(PREFIX);
+    if (structured && text.length() > MAX_CHARS) return;
+    String saved = structured ? text : text.substring(0, Math.min(text.length(), 24000));
     if (!saved.equals(prefs.getString("text", null)))
       prefs.edit().putLong("time", System.currentTimeMillis()).putString("text", saved).apply();
   }
