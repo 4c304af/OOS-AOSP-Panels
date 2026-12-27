@@ -7,10 +7,14 @@ import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.PorterDuff;
 import android.text.SpannableString;
 import android.text.Spanned;
 import android.text.style.URLSpan;
 import android.widget.*;
+import io.github.libxposed.api.XposedInterface;
+import java.lang.reflect.Proxy;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -21,6 +25,60 @@ import org.robolectric.annotation.Config;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 35)
 public class PanelRegressionTest {
+  private static XposedInterface.Chain capsuleDraw(Canvas canvas, Runnable draw) {
+    return (XposedInterface.Chain)Proxy.newProxyInstance(PanelRegressionTest.class.getClassLoader(),
+        new Class<?>[]{XposedInterface.Chain.class}, (proxy, method, args) -> switch (method.getName()) {
+          case "getArg" -> canvas;
+          case "proceed" -> { draw.run(); yield null; }
+          default -> throw new AssertionError(method);
+        });
+  }
+
+  @Test public void capsuleUsesOriginalHandleMaskAndOpacityThroughoutSwipeAndReversal() throws Throwable {
+    Bitmap pixels = Bitmap.createBitmap(48, 20, Bitmap.Config.ARGB_8888);
+    Canvas canvas = new Canvas(pixels);
+    Paint tint = LockscreenCapsuleColors.tintPaint(Color.GREEN);
+    Paint source = new Paint();
+    int[] frames = {1, 5, 16, 40, 12, 3, 28, 1};
+    int[] calls = {0};
+    for (int width : frames) {
+      pixels.eraseColor(Color.TRANSPARENT);
+      pixels.setPixel(1, 6, Color.BLUE);
+      LockscreenCapsuleColors.drawTinted(capsuleDraw(canvas, () -> {
+        calls[0]++;
+        // OOS draws a moving background with a translucent edge and cuts out
+        // the inverse handle path. None of those pixels belong to the parent.
+        int layer = canvas.saveLayer(null, null);
+        canvas.translate(4, 0);
+        source.setColor(Color.RED);
+        canvas.drawRect(0, 0, width, 20, source);
+        source.setColor(0x80ffffff);
+        canvas.drawRect(width, 0, width + 1, 20, source);
+        canvas.clipRect(0, 0, width, 3);
+        canvas.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR);
+        canvas.restoreToCount(layer);
+      }), tint);
+      assertEquals(Color.BLUE, pixels.getPixel(1, 6));
+      assertEquals(Color.TRANSPARENT, pixels.getPixel(4, 1));
+      assertEquals(Color.GREEN, pixels.getPixel(3 + width, 6));
+      assertEquals(0x8000ff00, pixels.getPixel(4 + width, 6));
+      assertEquals(Color.TRANSPARENT, pixels.getPixel(5 + width, 6));
+      assertEquals(1, canvas.getSaveCount());
+    }
+    assertEquals(frames.length, calls[0]);
+  }
+
+  @Test public void interruptedCapsuleDrawRestoresParentCanvas() {
+    Canvas canvas = new Canvas(Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888));
+    assertThrows(IllegalStateException.class, () -> LockscreenCapsuleColors.drawTinted(capsuleDraw(canvas, () -> {
+      canvas.save();
+      canvas.clipRect(0, 0, 2, 2);
+      throw new IllegalStateException("draw cancelled");
+    }), LockscreenCapsuleColors.tintPaint(Color.RED)));
+    assertEquals(1, canvas.getSaveCount());
+    assertEquals(16, canvas.getClipBounds().width());
+  }
+
   @Test public void adjacentCapsuleKeepsItsPaletteThroughBothDirectionsOfASwipe() {
     int on = android.view.Display.STATE_ON;
     int[] widths = {1, 60, 190, 191, 192, 650, 192, 191, 190, 60, 1};

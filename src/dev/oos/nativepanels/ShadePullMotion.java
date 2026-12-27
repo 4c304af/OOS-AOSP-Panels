@@ -18,6 +18,8 @@ final class ShadePullMotion {
   private Method shouldAnimateStackAlpha;
   private Boolean lastStackAlpha;
   private Pane rowPass = Pane.STOCK;
+  private boolean nativeRowFade;
+  private int nativeFadeCalls;
   private boolean rowsReady;
   private int openingScrollBefore = -1, openingScrollAfter;
   private WeakReference<View> normalized = new WeakReference<>(null);
@@ -132,7 +134,7 @@ final class ShadePullMotion {
   String notificationPullReport() {
     String alpha = lastStackAlpha == null ? "unknown" : lastStackAlpha ? "stack" : "rows";
     String scroll = openingScrollBefore < 0 ? "" : " openingListScroll(before/after)=" + openingScrollBefore + "/" + openingScrollAfter;
-    return " portraitNotifAlpha=" + alpha + scroll;
+    return " portraitNotifAlpha=" + alpha + (nativeFadeCalls == 0 ? "" : " nativeRowFade=" + nativeFadeCalls) + scroll;
   }
 
   void bindRowAnimation(Class<?> list, Class<?> ext) throws NoSuchFieldException {
@@ -193,6 +195,35 @@ final class ShadePullMotion {
     };
   }
 
+  Object applyRowPass(XposedInterface.Chain chain, Pane pass) throws Throwable {
+    Pane previous = rowPass;
+    boolean previousFade = nativeRowFade;
+    try {
+      rowPass = pass;
+      // A single pane in landscape also routes through PORTRAIT for positioning.
+      nativeRowFade = pass == Pane.PORTRAIT && ((View)chain.getThisObject()).getResources()
+          .getConfiguration().orientation == Configuration.ORIENTATION_PORTRAIT;
+      return chain.proceed();
+    } finally {
+      nativeRowFade = previousFade;
+      rowPass = previous;
+    }
+  }
+
+  Object notificationAlpha(XposedInterface.Chain chain) throws Throwable {
+    return switch (rowPass) {
+      case PORTRAIT -> chain.getArg(0); // Same ShadeInterpolation.getContentAlpha as FooterView.
+      case SPLIT -> splitContentAlpha((Float)chain.getArg(1));
+      default -> chain.proceed();
+    };
+  }
+
+  Object disableRowShowHideAnimation(XposedInterface.Chain chain) throws Throwable {
+    if (!nativeRowFade) return chain.proceed();
+    nativeFadeCalls++;
+    return true;
+  }
+
   private void installRows(Class<?> list) throws ReflectiveOperationException {
     Class<?> rows = runtime.type("com.oplus.systemui.panelanimation.notification.OplusNotificationRowShowAnimationExImpl");
     Class<?> ext = runtime.type("com.oplus.systemui.statusbar.notification.stack.NotificationStackScrollLayoutExtImpl");
@@ -208,35 +239,26 @@ final class ShadePullMotion {
     Method level = runtime.type("com.oplus.systemui.panelanimation.LevelPositionAlgorithmImpl").getDeclaredMethod("isInPanelAnimation");
     runtime.module.hook(update).setId("native-panels:classic-stack-rows").intercept(chain -> {
       if (!rowsReady) return chain.proceed();
-      Pane previous = rowPass;
       View target = (View)chain.getThisObject();
-      try {
-        rowPass = listPane(target);
-        if (rowPass == Pane.STOCK) {
-          if (normalized.get() == target) normalized.clear();
-        } else if (normalized.get() != target && controller.get(target) != null) {
-          // A previously hidden OOS list can still have an element-show animator or
-          // its final scale/alpha. Return alpha to the native controller's visibility limits.
-          Object animator = manager.get(listExtension.get(target));
-          if ((Boolean)running.invoke(animator, target)) cancel.invoke(animator, target, "Combined shade pull");
-          target.setScaleX(1f);
-          target.setScaleY(1f);
-          stockAlpha.invoke(controller.get(target));
-          normalized = new WeakReference<>(target);
-        }
-        return chain.proceed();
-      } finally { rowPass = previous; }
+      Pane pass = listPane(target);
+      if (pass == Pane.STOCK) {
+        if (normalized.get() == target) normalized.clear();
+      } else if (normalized.get() != target && controller.get(target) != null) {
+        // A previously hidden OOS list can still have an element-show animator or
+        // its final scale/alpha. Return alpha to the native controller's visibility limits.
+        Object animator = manager.get(listExtension.get(target));
+        if ((Boolean)running.invoke(animator, target)) cancel.invoke(animator, target, "Combined shade pull");
+        target.setScaleX(1f);
+        target.setScaleY(1f);
+        stockAlpha.invoke(controller.get(target));
+        normalized = new WeakReference<>(target);
+      }
+      return applyRowPass(chain, pass);
     });
     runtime.module.deoptimize(update);
     runtime.module.hook(level).setId("native-panels:classic-row-positions").intercept(chain ->
         rowPass != Pane.STOCK ? false : chain.proceed());
-    // Adjust only the base pull opacity. OOS still has to update each row and its
-    // grouped children when a hide animation ends or a notification is rebound.
-    runtime.module.hook(alpha).setId("native-panels:classic-row-alpha").intercept(chain -> switch (rowPass) {
-      case PORTRAIT -> chain.getArg(0); // SystemUI already evaluated ShadeInterpolation.getContentAlpha.
-      case SPLIT -> splitContentAlpha((Float)chain.getArg(1));
-      default -> chain.proceed();
-    });
+    runtime.module.hook(alpha).setId("native-panels:classic-row-alpha").intercept(this::notificationAlpha);
     // OOS separately scales or hides the whole list until its element-show threshold.
     // Keep those writes out of the selected stack; row appearance is now driven by expansion.
     for (Method effect : new Method[]{ext.getDeclaredMethod("ensureNsslHiddenWhenElementNotShowing"),
@@ -251,8 +273,25 @@ final class ShadePullMotion {
     Class<?> listener = runtime.type(ext.getName() + "$elementShowStateChangeListener$1");
     runtime.module.deoptimize(listener.getDeclaredMethod("onElementShowingChanged"));
     runtime.module.deoptimize(listener.getDeclaredMethod("onShadeShowingChanged", int.class, boolean.class));
-    runtime.module.deoptimize(rows.getDeclaredMethod("onResetViewStates",
-        runtime.type("com.android.systemui.statusbar.notification.stack.AmbientState"), android.view.ViewGroup.class));
+    String pkg = "com.android.systemui.statusbar.notification.";
+    Class<?> ambient = runtime.type(pkg + "stack.AmbientState");
+    Method reset = rows.getDeclaredMethod("onResetViewStates", ambient, android.view.ViewGroup.class);
+    try {
+      // OOS adds a staggered alpha and scale AFTER the platform fade, skipping the footer.
+      // Its own opt-out clears just that animation on every pass, including mid-pull reversals,
+      // while keeping grouped child resets and other notification transitions intact.
+      Method disable = rows.getDeclaredMethod("getDisableRowShowHideAnimation");
+      if (disable.getReturnType() != boolean.class) throw new NoSuchMethodException(disable.toString());
+      Method updateRow = rows.getDeclaredMethod("updateViewAlphaAndScale", runtime.type(pkg + "row.ExpandableView"),
+          runtime.type(pkg + "stack.ViewState"), ambient, runtime.type(pkg + "stack.StackScrollAlgorithm$StackScrollAlgorithmState"),
+          android.view.ViewGroup.class);
+      runtime.module.hook(disable).setId("native-panels:classic-row-fade")
+          .setExceptionMode(XposedInterface.ExceptionMode.PROTECTIVE).intercept(this::disableRowShowHideAnimation);
+      runtime.module.deoptimize(updateRow);
+    } catch (ReflectiveOperationException | RuntimeException | LinkageError unavailable) {
+      runtime.combinedQs.layout.warn(unavailable);
+    }
+    runtime.module.deoptimize(reset);
     rowsReady = true;
   }
 }

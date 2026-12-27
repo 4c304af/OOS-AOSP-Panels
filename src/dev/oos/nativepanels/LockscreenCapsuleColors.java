@@ -3,15 +3,17 @@ package dev.oos.nativepanels;
 import android.content.Context;
 import android.content.res.Configuration;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.Paint;
-import android.graphics.Path;
 import android.graphics.PorterDuff;
+import android.graphics.PorterDuffColorFilter;
 import android.graphics.Rect;
 import android.view.Display;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageView;
 import android.widget.TextView;
+import io.github.libxposed.api.XposedInterface;
 import io.github.libxposed.api.XposedInterface.ExceptionMode;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -20,8 +22,8 @@ import java.lang.reflect.Method;
 final class LockscreenCapsuleColors {
   private static final String CAPSULE = "com.oplus.systemui.notification.lockscreen.capsule.";
   volatile boolean ready;
-  private int lastForeground;
-  private Paint fill;
+  private int lastBackground, lastForeground;
+  private Paint backgroundTint;
   private volatile int draws, ears;
 
   // Same Android dynamic palette roles as COE's inactive lock screen shortcuts.
@@ -45,10 +47,28 @@ final class LockscreenCapsuleColors {
         == Configuration.UI_MODE_NIGHT_YES;
     int bg = app.getColor(background(dark)), fg = app.getColor(foreground(dark));
     if (bg == fg) return false;
-    if (fill == null) fill = new Paint(Paint.ANTI_ALIAS_FLAG);
-    fill.setColor(bg);
+    if (backgroundTint == null || lastBackground != bg) {
+      backgroundTint = tintPaint(bg);
+      lastBackground = bg;
+    }
     lastForeground = fg;
     return true;
+  }
+
+  static Paint tintPaint(int color) {
+    Paint tint = new Paint();
+    tint.setColorFilter(new PorterDuffColorFilter(color | Color.BLACK, PorterDuff.Mode.SRC_IN));
+    return tint;
+  }
+
+  // Let OOS draw the shared background, handle and inverse mask. Only recolor
+  // the pixels it actually drew, including partially transparent edges.
+  static Object drawTinted(XposedInterface.Chain chain, Paint tint) throws Throwable {
+    Canvas canvas = (Canvas)chain.getArg(0);
+    int save = canvas.saveLayer(null, tint);
+    try {
+      return chain.proceed();
+    } finally { canvas.restoreToCount(save); }
   }
 
   void install(PanelRuntime runtime) throws ReflectiveOperationException {
@@ -56,13 +76,10 @@ final class LockscreenCapsuleColors {
     Field bg = Reflect.field(item, "bgView");
     Field front = Reflect.field(item, "flForegroundBlurView");
     Field provider = Reflect.field(item, "pathProvider");
-    Method path = provider.getType().getMethod("getClipPath");
     Method bounds = provider.getType().getMethod("getClipRect");
     Method draw = item.getDeclaredMethod("drawChild", Canvas.class, View.class, long.class);
-    if (path.getReturnType() != Path.class || bounds.getReturnType() != Rect.class || draw.getReturnType() != boolean.class
+    if (bounds.getReturnType() != Rect.class || draw.getReturnType() != boolean.class
         || !bg.getType().getName().equals(CAPSULE + "CapsuleBackgroundView")) return;
-    // Draw inside the actual background view. OOS owns its matrix, alpha
-    // and slide animation, including frames where the view is not at rest.
     runtime.module.hook(bg.getType().getDeclaredMethod("onDraw", Canvas.class))
         .setId("native-panels:lock-capsule-background").setExceptionMode(ExceptionMode.PROTECTIVE)
         .intercept(c -> {
@@ -73,11 +90,9 @@ final class LockscreenCapsuleColors {
           Object shape = provider.get(parent);
           Rect rect = shape == null ? null : (Rect)bounds.invoke(shape);
           if (!active(parent, rect)) return c.proceed();
-          Path outline = (Path)path.invoke(shape);
-          if (outline == null || outline.isEmpty()) return c.proceed();
-          ((Canvas)c.getArg(0)).drawPath(outline, fill);
+          Object result = drawTinted(c, backgroundTint);
           draws++;
-          return null;
+          return result;
         });
     runtime.module.hook(draw).setId("native-panels:lock-capsule-colors")
         .setExceptionMode(ExceptionMode.PROTECTIVE).intercept(c -> {
@@ -89,7 +104,7 @@ final class LockscreenCapsuleColors {
           if (backdrop == null || backdrop.getVisibility() != View.VISIBLE || !active(view, rect))
             return c.proceed();
           Canvas canvas = (Canvas)c.getArg(0);
-          int save = canvas.saveLayer(rect.left, rect.top, rect.right, rect.bottom, null);
+          int save = canvas.saveLayer(null, null);
           try {
             Object result = c.proceed();
             tintLabels(canvas, child, lastForeground);
@@ -128,13 +143,6 @@ final class LockscreenCapsuleColors {
 
   void installHandles(PanelRuntime runtime) throws ReflectiveOperationException {
     Class<?> ear = runtime.type(CAPSULE + "CapsuleEarView");
-    Field path = Reflect.field(ear, "earPath");
-    if (path.getType() != Path.class) return;
-    Field data = Reflect.optionalField(ear, "vectorPathData");
-    Method transform;
-    try { transform = ear.getDeclaredMethod("updatePathTransform", String.class); }
-    catch (NoSuchMethodException unavailable) { transform = null; }
-    Method preparePath = transform;
     runtime.module.hook(ear.getDeclaredMethod("onDraw", Canvas.class))
         .setId("native-panels:lock-capsule-handles").setExceptionMode(ExceptionMode.PROTECTIVE)
         .intercept(c -> {
@@ -142,17 +150,10 @@ final class LockscreenCapsuleColors {
           if (!ready || !runtime.enabled(Protocol.LOCK_CAPSULE_COLORS)) return c.proceed();
           Display display = handle.getDisplay();
           if (display == null || display.getState() != Display.STATE_ON) return c.proceed();
-          Path shape = (Path)path.get(handle);
-          // As in CapsuleEarView.onDraw, let OOS build its path on first use.
-          if (shape == null && preparePath != null && data != null && data.get(handle) instanceof String vector) {
-            preparePath.invoke(handle, vector);
-            shape = (Path)path.get(handle);
-          }
-          if (shape == null || shape.isEmpty() || !palette(handle.getContext().getApplicationContext()))
-            return c.proceed();
-          ((Canvas)c.getArg(0)).drawPath(shape, fill);
+          if (!palette(handle.getContext().getApplicationContext())) return c.proceed();
+          Object result = drawTinted(c, backgroundTint);
           ears++;
-          return null;
+          return result;
         });
   }
 
