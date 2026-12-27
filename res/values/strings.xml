@@ -160,6 +160,10 @@
     <string name="saved_diagnostics">Last saved report · %1$s</string>
     <string name="home_battery">AOSP battery icon</string>
     <string name="home_battery_desc">Show the AOSP battery icon in the status bar, including on the lock screen. Restart System UI to apply.</string>
+    <string name="android_17_status_bar">Android 17 status bar</string>
+    <string name="android_17_status_bar_desc">Use Android 17 styling for the status bar and the header in AOSP Quick Settings. Restart System UI to apply.</string>
+    <string name="header_date_english">English header date</string>
+    <string name="header_date_english_desc">Show the Quick Settings header date in English, such as Sun, Nov 29. Restart System UI to apply.</string>
     <string name="clipboard_overlay">AOSP clipboard preview</string>
     <string name="clipboard_overlay_desc">Show the AOSP preview and actions when you copy text or images.</string>
     <string name="lock_overflow">Lock screen notification pill</string>
@@ -200,4 +204,10 @@
     <string name="restart_screenshot">Restart Screenshot</string>
     <string name="screenshot_restarted">The change will take effect with the next screenshot.</string>
     <string name="screenshot_restart_failed">Could not restart Screenshot. Check root access and try again.</string>
+    <string name="aosp_lockscreen_notifications">AOSP lock screen notifications</string>
+    <string name="aosp_lockscreen_notifications_desc">Use AOSP notification backgrounds and corners on the lock screen. Keep the system’s sensitive content protection. Restart System UI to apply.</string>
+    <string name="aosp_credential_bouncer">AOSP PIN, password and pattern</string>
+    <string name="aosp_credential_bouncer_desc">Use the built-in AOSP lock screen PIN, password and pattern entry screens. Restart System UI after changing this option.</string>
+    <string name="aosp_pin_auto_confirm">PIN auto-confirm</string>
+    <string name="aosp_pin_auto_confirm_desc">Let the system verify a complete PIN automatically on the AOSP PIN screen, without pressing confirm. Manual confirmation is still required when the system does not provide the PIN length. When off, the system setting applies. Restart System UI after changing this option.</string>
 </resources>

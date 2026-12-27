@@ -18,6 +18,14 @@ record BatteryFrameSize(float bodyWidth, float bodyHeight, float capWidth) {
     return .80f * Math.min(slotWidth / width, slotHeight / height);
   }
 
+  // The Android 17 Compose battery already measures its native 13sp height.
+  // Only the real parent's available space may reduce it; an OEM glyph slot
+  // must neither enlarge it nor apply a second, arbitrary shrink factor.
+  static float intrinsicScale(float width, float height, float availableWidth, float availableHeight) {
+    if (width <= 0 || height <= 0 || availableWidth <= 0 || availableHeight <= 0) return 0f;
+    return Math.min(1f, Math.min(availableWidth / width, availableHeight / height));
+  }
+
   // BatteryMeasurePolicy uses the same frame in both states. Only its trailing
   // child changes from a cap to an attribution, so fit against the neutral width.
   int normalWidth(int height) {

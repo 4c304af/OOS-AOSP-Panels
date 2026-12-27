@@ -160,6 +160,10 @@
     <string name="saved_diagnostics">前回の診断記録（%1$s）</string>
     <string name="home_battery">AOSP バッテリーアイコン</string>
     <string name="home_battery_desc">ロック画面を含むステータスバーに AOSP のバッテリーアイコンを表示します。変更後はシステム UI を再起動してください。</string>
+    <string name="android_17_status_bar">Android 17 のステータスバー</string>
+    <string name="android_17_status_bar_desc">ステータスバーと AOSP クイック設定のヘッダーに Android 17 のスタイルを適用します。変更後はシステム UI を再起動してください。</string>
+    <string name="header_date_english">日付を英語で表示</string>
+    <string name="header_date_english_desc">クイック設定のヘッダーの日付を Sun, Nov 29 のように英語で表示します。変更後はシステム UI を再起動してください。</string>
     <string name="clipboard_overlay">AOSP クリップボード</string>
     <string name="clipboard_overlay_desc">テキストや画像をコピーしたときのプレビューと操作ボタンを AOSP スタイルに変更します。</string>
     <string name="lock_overflow">ロック画面の通知アイコン</string>
@@ -200,4 +204,10 @@
     <string name="restart_screenshot">スクリーンショットを再起動</string>
     <string name="screenshot_restarted">次の撮影から変更が反映されます。</string>
     <string name="screenshot_restart_failed">再起動できませんでした。root 権限を確認してください。</string>
+    <string name="aosp_lockscreen_notifications">AOSP ロック画面通知</string>
+    <string name="aosp_lockscreen_notifications_desc">ロック画面の通知に AOSP の背景と角丸を使用します。機密情報の保護設定は維持されます。変更後はシステム UI を再起動してください。</string>
+    <string name="aosp_credential_bouncer">AOSP ロック解除画面</string>
+    <string name="aosp_credential_bouncer_desc">システム内蔵の AOSP PIN・パスワード・パターン入力画面を使います。変更後はシステム UI を再起動してください。</string>
+    <string name="aosp_pin_auto_confirm">PIN 自動確認</string>
+    <string name="aosp_pin_auto_confirm_desc">AOSP PIN 画面で PIN をすべて入力すると、確認ボタンを押さずにシステムが自動検証します。システムが PIN の長さを提供しない場合は手動確認が必要です。オフの場合はシステムの設定に従います。変更後はシステム UI を再起動してください。</string>
 </resources>

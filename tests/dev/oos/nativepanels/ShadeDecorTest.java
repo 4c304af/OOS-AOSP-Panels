@@ -4,11 +4,15 @@ import static org.junit.Assert.*;
 import android.content.Context;
 import android.content.Intent;
 import android.content.res.Configuration;
+import android.graphics.Insets;
+import android.graphics.Rect;
 import android.graphics.Typeface;
 import android.graphics.drawable.AdaptiveIconDrawable;
 import android.os.BatteryManager;
+import android.view.DisplayCutout;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.WindowInsets;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextClock;
@@ -432,12 +436,20 @@ public class ShadeDecorTest {
     public void launchClockActivity() { launches++; }
   }
 
-  @Test public void onlyTheVisibleClockOpensTheSystemClockAction() {
+  @Test public void onlyTheVisibleClockOpensTheSystemClockAction() throws Exception {
+    checkVisibleClockAction(false);
+  }
+
+  @Test public void android17SemiboldClocksKeepTheVisibleClockAction() throws Exception {
+    checkVisibleClockAction(true);
+  }
+
+  private void checkVisibleClockAction(boolean android17) throws Exception {
     var activity = org.robolectric.Robolectric.buildActivity(android.app.Activity.class).setup().get();
     var runtime = new PanelRuntime(null, getClass().getClassLoader());
     var graph = new ClockGraph();
     runtime.graph = graph;
-    ShadeDecor decor = new ShadeDecor(new FrameLayout(activity), null, runtime);
+    ShadeDecor decor = clockDecor(new FrameLayout(activity), runtime, android17);
     decor.install();
     FrameLayout host = decor.createHeaderHost(activity);
     activity.setContentView(host);
@@ -481,6 +493,125 @@ public class ShadeDecorTest {
     decor.positionHeader(1f, 0f);
     assertFalse(active.hasOnClickListeners());
     decor.dispose();
+  }
+
+  @Test public void aospFamilyWeightAndTrackingOnlyChangeEnabledAndroid17Clocks() throws Exception {
+    Context context = RuntimeEnvironment.getApplication();
+    for (boolean enabled : new boolean[]{false, true}) {
+      var runtime = new PanelRuntime(null, getClass().getClassLoader());
+      ShadeDecor decor = clockDecor(new FrameLayout(context), runtime, enabled);
+      decor.install();
+      FrameLayout host = decor.createHeaderHost(context);
+      LinearLayout row = (LinearLayout) host.getChildAt(0);
+      LinearLayout details = (LinearLayout) row.getChildAt(1);
+      TextView clock = (TextView) row.getChildAt(0);
+      if (enabled) {
+        assertEquals(400, clock.getTypeface().getWeight());
+        assertFalse(clock.getTypeface().isItalic());
+        assertEquals(.01f, clock.getLetterSpacing(), 0f);
+        assertFalse(ClockTypeface.applyQsCompact(clock));
+        assertEquals(context.getResources().getFont(R.font.battery_clock_status), clock.getTypeface());
+      } else {
+        Typeface family = Typeface.create("variable-body-medium-emphasized", Typeface.NORMAL);
+        if (Typeface.DEFAULT.equals(family)) assertEquals(500, clock.getTypeface().getWeight());
+        else assertEquals(family, clock.getTypeface());
+        assertEquals(new TextClock(context).getLetterSpacing(), clock.getLetterSpacing(), 0f);
+      }
+      assertEquals(500, ((TextView) details.getChildAt(0)).getTypeface().getWeight());
+      assertEquals(new TextView(context).getTypeface(), ((TextView) details.getChildAt(1)).getTypeface());
+      decor.dispose();
+    }
+  }
+
+  @Test public void compactClockFollowsTheDateHeightWhileExpandedClockKeepsItsSize() throws Exception {
+    Context context = RuntimeEnvironment.getApplication();
+    var runtime = new PanelRuntime(null, getClass().getClassLoader());
+    ShadeDecor decor = clockDecor(new FrameLayout(context), runtime, true);
+    decor.install();
+    FrameLayout host = decor.createHeaderHost(context);
+    LinearLayout row = (LinearLayout) host.getChildAt(0);
+    LinearLayout details = (LinearLayout) row.getChildAt(1);
+    TextView compact = (TextView) row.getChildAt(0), date = (TextView) details.getChildAt(0);
+    Typeface compactFace = compact.getTypeface();
+    for (String text : new String[]{"11月29日周日", "Sun, Nov 29", "11月29日周日"}) {
+      date.setText(text);
+      assertFalse("Date updates must already fit the compact clock", CompactClockSize.apply(compact, date));
+      assertEquals(compactFace, compact.getTypeface());
+    }
+    decor.dispose();
+  }
+
+  @Test public void englishHeaderDateReadsThePersistedToggle() throws Exception {
+    Context context = RuntimeEnvironment.getApplication();
+    boolean previous = CombinedQsSettings.enabled(context, CombinedQsSettings.HEADER_DATE_ENGLISH);
+    assertTrue(CombinedQsSettings.setEnabled(context, CombinedQsSettings.HEADER_DATE_ENGLISH, true));
+    try {
+      var runtime = new PanelRuntime(null, getClass().getClassLoader());
+      ShadeDecor decor = clockDecor(new FrameLayout(context), runtime, true);
+      decor.install();
+      FrameLayout host = decor.createHeaderHost(context);
+      LinearLayout row = (LinearLayout) host.getChildAt(0);
+      LinearLayout details = (LinearLayout) row.getChildAt(1);
+      TextView compact = (TextView) row.getChildAt(0), date = (TextView) details.getChildAt(0);
+      assertEquals(java.util.Locale.US, date.getTextLocale());
+      assertTrue(date.getText().toString().matches("[A-Z][a-z]{2}, [A-Z][a-z]{2} [0-9]{1,2}"));
+      assertEquals(date.getText().toString(), date.getContentDescription().toString());
+      assertTrue(decor.report().contains("englishDate=true"));
+      assertFalse(CompactClockSize.apply(compact, date));
+      decor.dispose();
+    } finally {
+      CombinedQsSettings.setEnabled(context, CombinedQsSettings.HEADER_DATE_ENGLISH, previous);
+    }
+  }
+
+  @Test public void expandedDateGrowsWhileTheClockAndReservedRowsStayStable() throws Exception {
+    Context context = RuntimeEnvironment.getApplication();
+    var runtime = new PanelRuntime(null, getClass().getClassLoader());
+    ShadeDecor decor = clockDecor(new FrameLayout(context), runtime, true);
+    decor.install();
+    FrameLayout host = decor.createHeaderHost(context);
+    LinearLayout row = (LinearLayout) host.getChildAt(0);
+    LinearLayout details = (LinearLayout) row.getChildAt(1);
+    TextView compact = (TextView) row.getChildAt(0), date = (TextView) details.getChildAt(0);
+    date.setText("Mon, Nov 30");
+    float compactDate = date.getTextSize(), compactTime = compact.getTextSize();
+    Typeface clockFace = compact.getTypeface();
+    int compactHeight = decor.headerHeight(), expandedHeight = decor.expandedHeight();
+    TextView expected = new TextView(context);
+    expected.setTextSize(16f);
+    for (float p : new float[]{0f, .49f, .58f, 1f, .6f, .49f, 0f}) {
+      decor.expansion(p);
+      decor.positionHeader(Float.NaN, 0f);
+      assertEquals(p >= .58f ? expected.getTextSize() : compactDate, date.getTextSize(), .001f);
+      assertEquals(compactTime, compact.getTextSize(), .001f);
+      assertSame(clockFace, compact.getTypeface());
+      assertEquals(compactHeight, decor.headerHeight());
+      assertEquals(expandedHeight, decor.expandedHeight());
+    }
+    decor.expansion(1f);
+    decor.positionHeader(Float.NaN, 0f);
+    date.setText("Tue, Dec 1"); // Native date ticks must still fit the compact size.
+    assertFalse(CompactClockSize.apply(compact, date, compactDate));
+    float midnightClock = compact.getTextSize();
+    decor.expansion(0f);
+    decor.positionHeader(Float.NaN, 0f);
+    assertEquals(compactDate, date.getTextSize(), .001f);
+    assertEquals(midnightClock, compact.getTextSize(), 0f);
+    decor.dispose();
+  }
+
+  private static ShadeDecor clockDecor(FrameLayout frame, PanelRuntime runtime, boolean enabled)
+      throws Exception {
+    var setting = Android17StatusBar.class.getDeclaredField("enabled");
+    setting.setAccessible(true);
+    setting.set(runtime.statusBar, enabled);
+    int nativeSdk = android.os.Build.VERSION.SDK_INT;
+    // Run the API-37 preference path on Robolectric's available API-35 framework.
+    org.robolectric.util.ReflectionHelpers.setStaticField(android.os.Build.VERSION.class, "SDK_INT", 37);
+    try { return new ShadeDecor(frame, null, runtime); }
+    finally {
+      org.robolectric.util.ReflectionHelpers.setStaticField(android.os.Build.VERSION.class, "SDK_INT", nativeSdk);
+    }
   }
 
   private static void dispatchTap(View host, float x, float y, int endAction) {
@@ -542,5 +673,109 @@ public class ShadeDecorTest {
     assertEquals("85%", ((TextView) details.getChildAt(1)).getText().toString());
     decor.dispose();
     assertEquals(0, frame.getChildCount());
+  }
+
+  @Test public void android17ExpandedHeaderReservesStableTopSpaceAndReleasesCompactClockSpace() throws Exception {
+    Context context = RuntimeEnvironment.getApplication();
+    float density = context.getResources().getDisplayMetrics().density;
+    int width = Math.round(360f * density);
+    int inset = Math.round(44f * density);
+    int breathing = Math.round(8f * density);
+    int height = Math.round(600f * density);
+    FrameLayout root = new FrameLayout(context);
+    root.layout(0, 0, width, height);
+    FrameLayout frame = new FrameLayout(context);
+    root.addView(frame);
+    frame.layout(0, 0, width, height);
+    ShadeDecor decor = new ShadeDecor(frame, null, null);
+    var style = ShadeDecor.class.getDeclaredField("aospStatusBar");
+    style.setAccessible(true);
+    style.setBoolean(decor, true);
+    decor.install();
+    FrameLayout host = decor.createHeaderHost(context);
+    LinearLayout statusRow = (LinearLayout) host.getChildAt(0);
+    TextClock clock = (TextClock) statusRow.getChildAt(0);
+    LinearLayout details = (LinearLayout) statusRow.getChildAt(1);
+    TextClock date = (TextClock) details.getChildAt(0);
+    clock.setText("12:34");
+    var measureInsets = ShadeDecor.class.getDeclaredMethod("measureHeaderInsets", WindowInsets.class);
+    measureInsets.setAccessible(true);
+    decor.expansion(0f);
+    Rect center = new Rect(width / 2 - 8, 0, width / 2 + 8, inset);
+    measureInsets.invoke(decor, new WindowInsets.Builder()
+        .setInsetsIgnoringVisibility(WindowInsets.Type.statusBars(), Insets.of(0, inset, 0, 0))
+        .setDisplayCutout(new DisplayCutout(Insets.of(0, inset, 0, 0), null, center, null, null))
+        .build());
+    assertEquals(inset, statusRow.getPaddingTop());
+    // QQS and QS must both reserve the rows we own, even if the ROM keeps its
+    // former large-clock height. Otherwise the scene interpolates a temporary void.
+    int nativeHeight = decor.expandedHeight() + Math.round(120f * density);
+    assertEquals(decor.headerHeight(), decor.sceneHeaderHeight(nativeHeight, false));
+    assertEquals(decor.expandedGridHeaderHeight(false), decor.sceneHeaderHeight(nativeHeight, true));
+    for (float progress : new float[]{0f, .25f, .49f, .5f, .8f, 1f, .8f, .49f, 0f}) {
+      decor.expansion(progress);
+      root.setTranslationY(-Math.round(60f * density) * progress);
+      frame.setTranslationY(-Math.round(12f * density) * progress);
+      measureInsets.invoke(decor, new WindowInsets.Builder()
+          .setInsetsIgnoringVisibility(WindowInsets.Type.statusBars(), Insets.of(0, inset, 0, 0))
+          .build());
+      decor.positionHeader(Float.NaN, 0f);
+      assertEquals(inset, statusRow.getPaddingTop());
+      assertEquals(progress == 0f ? decor.headerHeight() : decor.expandedHeight(),
+          host.getLayoutParams().height);
+      assertEquals(decor.headerHeight(), decor.sceneHeaderHeight(nativeHeight, false));
+    }
+    root.setTranslationY(0f);
+    frame.setTranslationY(0f);
+    decor.expansion(1f);
+    decor.positionHeader(Float.NaN, 0f);
+    int compactExpandedHeight = host.getLayoutParams().height;
+    assertTrue("Expanded header should follow its rows, not a fixed 120dp scene minimum",
+        compactExpandedHeight - inset - breathing < Math.round(120f * density));
+    host.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+        View.MeasureSpec.makeMeasureSpec(decor.expandedHeight(), View.MeasureSpec.EXACTLY));
+    host.layout(0, 0, width, decor.expandedHeight());
+    decor.positionHeader(Float.NaN, 0f);
+    assertEquals(1f, date.getAlpha(), .001f);
+    assertTrue(clock.getScaleX() > 1f);
+
+    Rect sideCutout = new Rect(0, 0, center.width(), inset);
+    measureInsets.invoke(decor, new WindowInsets.Builder()
+        .setInsetsIgnoringVisibility(WindowInsets.Type.statusBars(), Insets.of(0, inset, 0, 0))
+        .setDisplayCutout(new DisplayCutout(Insets.of(0, inset, 0, 0), null, sideCutout, null, null))
+        .build());
+    decor.positionHeader(Float.NaN, 0f);
+    assertEquals(compactExpandedHeight, host.getLayoutParams().height);
+
+    float restingClock = clock.getTranslationY(), restingStatus = details.getTranslationY();
+    for (float progress : new float[]{.25f, .58f, .79f, 1f, .79f, .25f}) {
+      float inherited = -12f * density * (1f - progress);
+      decor.positionHeader(progress, inherited);
+      assertEquals(restingClock - (1f - progress) * Math.round(48f * density),
+          clock.getTranslationY() + inherited, .001f);
+      assertEquals(restingStatus - (1f - progress) * Math.round(72f * density),
+          details.getTranslationY() + inherited, .001f);
+    }
+    decor.positionHeader(Float.NaN, 0f);
+
+    WindowInsets statusOnly = new WindowInsets.Builder()
+        .setInsetsIgnoringVisibility(WindowInsets.Type.statusBars(), Insets.of(0, inset, 0, 0))
+        .build();
+    measureInsets.invoke(decor, statusOnly);
+    decor.positionHeader(Float.NaN, 0f);
+    assertEquals(compactExpandedHeight, host.getLayoutParams().height);
+
+    frame.layout(0, inset, width, height);
+    measureInsets.invoke(decor, statusOnly);
+    decor.positionHeader(Float.NaN, 0f);
+    assertEquals(0, statusRow.getPaddingTop());
+    assertEquals(compactExpandedHeight - inset, host.getLayoutParams().height);
+
+    decor.expansion(0f);
+    decor.positionHeader(Float.NaN, 0f);
+    assertEquals(1f, clock.getScaleY(), .001f);
+    assertEquals(View.VISIBLE, clock.getVisibility());
+    assertEquals(decor.headerHeight(), host.getLayoutParams().height);
+    decor.dispose();
   }
 }

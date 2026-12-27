@@ -49,6 +49,12 @@ public final class ModuleEntry extends XposedModule {
     installPart("bluetooth-tile-settings", bluetoothNavigation::installTile);
     installPart("bluetooth-dialog-icons", () -> BluetoothDialogIcons.install(runtime));
     installPart("home-battery", runtime.homeBattery::install);
+    installPart("android-17-status-clock", runtime.statusBar::installClock);
+    installPart("android-17-status-wifi", runtime.statusBar::installWifi);
+    installPart("android-17-status-mobile", runtime.statusBar::installMobile);
+    installPart("aosp-lockscreen-notifications", runtime.lockscreenNotifications::install);
+    installPart("aosp-credential-bouncer", runtime.credentialBouncer::install);
+    installPart("aosp-pin-auto-confirm", runtime.pinAutoConfirm::install);
     installPart("clipboard-overlay", () -> runtime.clipboard.install(runtime));
     installPart("lockscreen-overflow", () -> runtime.overflow.install(runtime));
     installPart("notification-handle", () -> NotificationStackScrim.installHandle(runtime));

@@ -63,6 +63,7 @@ public class NotificationPullRoutingTest {
   Stack stack;
   ShadePullMotion motion;
   ShadeDecor decor;
+  ShadeLayout layout;
 
   @Before public void setUp() throws Exception {
     Activity activity = Robolectric.buildActivity(Activity.class).setup().visible().get();
@@ -73,7 +74,7 @@ public class NotificationPullRoutingTest {
     qs.listController = stack;
     stack.panelQs = qs;
     PanelRuntime runtime = new PanelRuntime(null, getClass().getClassLoader());
-    ShadeLayout layout = runtime.combinedQs.layout;
+    layout = runtime.combinedQs.layout;
     layout.select(qs.fragment);
     decor = new ShadeDecor(frame, layout, runtime);
     Reflect.field(ShadeLayout.class, "decor").set(layout, new WeakReference<>(decor));
@@ -88,6 +89,13 @@ public class NotificationPullRoutingTest {
 
   private void bind(Class<?> type, String... names) throws Exception {
     for (String name : names) Reflect.field(ShadePullMotion.class, name).set(motion, Reflect.field(type, name));
+  }
+
+  private void placeSplitLayout() {
+    decor.frame.getResources().getConfiguration().orientation = android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+    decor.frame.getRootView().layout(0, 0, 1000, 600);
+    decor.frame.layout(0, 0, 480, 600);
+    layout.notificationScrim.bind(qs, true);
   }
 
   private void expandStack(boolean expanded) throws Throwable {
@@ -145,6 +153,7 @@ public class NotificationPullRoutingTest {
     expandStack(false);
     qs.bar = CombinedQsExpansion.SHADE;
     qs.split = true;
+    placeSplitLayout();
     expandStack(true);
     assertEquals(800, stack.ownScrollY);
     assertEquals(0, stack.resets);
@@ -182,9 +191,11 @@ public class NotificationPullRoutingTest {
       assertEquals(PORTRAIT, motion.pane(qs));
     }
     qs.split = true;
+    assertEquals(STOCK, motion.listPane(stack)); // A controller flag alone cannot move a stacked column.
+    placeSplitLayout();
     assertEquals(SPLIT, motion.listPane(stack));
     qs.split = false;
-    assertEquals(STOCK, motion.listPane(stack));
+    assertEquals(PORTRAIT, motion.listPane(stack)); // Landscape now keeps its single-column motion.
   }
 
   @Test public void rowAnimationKeepsClassicMotionAndRespectsHeadsUpAndKeyguard() throws Exception {
@@ -228,6 +239,8 @@ public class NotificationPullRoutingTest {
     assertEquals(800, stack.ownScrollY);
     assertEquals(PORTRAIT, motion.listPane(stack));
     qs.split = true;
+    assertEquals(PORTRAIT, motion.listPane(stack));
+    placeSplitLayout();
     assertEquals(SPLIT, motion.listPane(stack));
   }
 }

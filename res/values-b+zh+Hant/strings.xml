@@ -159,6 +159,10 @@
     <string name="saved_diagnostics">上次儲存的診斷記錄（%1$s）</string>
     <string name="home_battery">AOSP 電池圖示</string>
     <string name="home_battery_desc">在狀態欄和鎖定畫面的狀態欄使用 AOSP 電池圖示。更改後請重啟系統介面。</string>
+    <string name="android_17_status_bar">Android 17 原生狀態欄</string>
+    <string name="android_17_status_bar_desc">為一般狀態欄與 AOSP 快速設定頁首套用 Android 17 樣式。更改後請重啟系統介面。</string>
+    <string name="header_date_english">日期使用英語</string>
+    <string name="header_date_english_desc">將快速設定頁首日期顯示為英語，例如 Sun, Nov 29。更改後請重啟系統介面。</string>
     <string name="clipboard_overlay">AOSP 剪貼簿預覽</string>
     <string name="clipboard_overlay_desc">複製文字或圖片時，使用 AOSP 樣式的預覽和操作按鈕。</string>
     <string name="lock_overflow">鎖定畫面通知膠囊</string>
@@ -199,4 +203,10 @@
     <string name="restart_screenshot">重啟截圖</string>
     <string name="screenshot_restarted">下次截圖時生效。</string>
     <string name="screenshot_restart_failed">無法重啟「截圖」，請檢查 root 權限後再試。</string>
+    <string name="aosp_lockscreen_notifications">AOSP 鎖定畫面通知</string>
+    <string name="aosp_lockscreen_notifications_desc">在鎖定畫面使用 AOSP 通知背景和圓角，保留系統的敏感內容保護。變更後請重新啟動系統介面。</string>
+    <string name="aosp_credential_bouncer">AOSP 鎖定畫面密碼介面</string>
+    <string name="aosp_credential_bouncer_desc">使用系統內建的 AOSP PIN、密碼和圖案解鎖介面。變更後重新啟動系統介面生效。</string>
+    <string name="aosp_pin_auto_confirm">PIN 自動確認</string>
+    <string name="aosp_pin_auto_confirm_desc">在 AOSP PIN 畫面輸入完整 PIN 後由系統自動驗證，無需點選確認。系統未提供 PIN 長度時仍需手動確認。關閉後沿用系統設定。變更後重新啟動系統介面生效。</string>
 </resources>

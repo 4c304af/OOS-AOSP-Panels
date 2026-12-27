@@ -283,6 +283,26 @@ public final class MainActivity extends AppCompatActivity {
     feature(page, CombinedQsSettings.HOME_BATTERY, getString(R.string.home_battery), getString(R.string.home_battery_desc),
         R.drawable.ic_battery, com.google.android.material.R.attr.colorSecondaryContainer,
         com.google.android.material.R.attr.colorOnSecondaryContainer);
+    feature(page, CombinedQsSettings.ANDROID_17_STATUS_BAR, getString(R.string.android_17_status_bar),
+        getString(R.string.android_17_status_bar_desc), R.drawable.ic_mobile_4_4_bar,
+        com.google.android.material.R.attr.colorSecondaryContainer,
+        com.google.android.material.R.attr.colorOnSecondaryContainer);
+    feature(page, CombinedQsSettings.HEADER_DATE_ENGLISH, getString(R.string.header_date_english),
+        getString(R.string.header_date_english_desc), R.drawable.ic_calendar,
+        com.google.android.material.R.attr.colorSecondaryContainer,
+        com.google.android.material.R.attr.colorOnSecondaryContainer);
+    feature(page, CombinedQsSettings.AOSP_LOCKSCREEN_NOTIFICATIONS, getString(R.string.aosp_lockscreen_notifications),
+        getString(R.string.aosp_lockscreen_notifications_desc), R.drawable.ic_channels,
+        com.google.android.material.R.attr.colorTertiaryContainer,
+        com.google.android.material.R.attr.colorOnTertiaryContainer);
+    feature(page, CombinedQsSettings.AOSP_CREDENTIAL_BOUNCER, getString(R.string.aosp_credential_bouncer),
+        getString(R.string.aosp_credential_bouncer_desc), R.drawable.ic_privacy,
+        com.google.android.material.R.attr.colorTertiaryContainer,
+        com.google.android.material.R.attr.colorOnTertiaryContainer);
+    feature(page, CombinedQsSettings.AOSP_PIN_AUTO_CONFIRM, getString(R.string.aosp_pin_auto_confirm),
+        getString(R.string.aosp_pin_auto_confirm_desc), R.drawable.ic_privacy,
+        com.google.android.material.R.attr.colorTertiaryContainer,
+        com.google.android.material.R.attr.colorOnTertiaryContainer);
     feature(page, CombinedQsSettings.PERMISSION_DIALOG, getString(R.string.permission_dialogs), getString(R.string.permission_dialogs_desc),
         R.drawable.ic_privacy, com.google.android.material.R.attr.colorTertiaryContainer,
         com.google.android.material.R.attr.colorOnTertiaryContainer);
@@ -409,6 +429,11 @@ public final class MainActivity extends AppCompatActivity {
     boolean bluetoothDetails = CombinedQsSettings.BLUETOOTH_DETAILS.equals(key);
     boolean screenshot = CombinedQsSettings.SCREENSHOT.equals(key);
     boolean launcherIcons = CombinedQsSettings.LAUNCHER_ICONS.equals(key);
+    boolean englishDate = CombinedQsSettings.HEADER_DATE_ENGLISH.equals(key);
+    boolean enableOnly = launcherIcons || englishDate
+        || CombinedQsSettings.AOSP_LOCKSCREEN_NOTIFICATIONS.equals(key)
+        || CombinedQsSettings.AOSP_CREDENTIAL_BOUNCER.equals(key)
+        || CombinedQsSettings.AOSP_PIN_AUTO_CONFIRM.equals(key);
     boolean persistent = combined || CombinedQsSettings.standalone(key);
     if (permissionDialog) {
       permissionScopeStatus = label("", 14, false);
@@ -482,7 +507,7 @@ public final class MainActivity extends AppCompatActivity {
       actions.addView(test, new LinearLayout.LayoutParams(0, dp(48), 1));
     }
     MaterialSwitch sw = new MaterialSwitch(this);
-    sw.setText(launcherIcons ? R.string.launcher_icons_enable : R.string.replace);
+    sw.setText(enableOnly ? R.string.launcher_icons_enable : R.string.replace);
     sw.setTextSize(13);
     sw.setContentDescription(persistent ? title : getString(R.string.replace_accessible, title));
     sw.setPadding(dp(16), 0, 0, 0);

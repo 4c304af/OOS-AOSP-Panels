@@ -252,6 +252,184 @@ public class ScreenTest {
     }
   }
 
+  @Test public void englishHeaderDateIsDefaultOffAndPersistsIndependentlyOfCombinedQs() {
+    try (ActivityController<MainActivity> c = Robolectric.buildActivity(MainActivity.class).setup().visible()) {
+      MainActivity app = c.get();
+      ShadowLooper.idleMainLooper();
+      String key = CombinedQsSettings.HEADER_DATE_ENGLISH;
+      assertTrue(CombinedQsSettings.standalone(key));
+      assertFalse(CombinedQsSettings.enabled(app, key));
+      assertFalse(app.getContentResolver().call(CombinedQsSettings.URI, key, null, null).getBoolean(key));
+      MaterialSwitch sw = app.getWindow().getDecorView().findViewWithTag(key);
+      assertNotNull(sw);
+      assertTrue(sw.isEnabled());
+      assertFalse(sw.isChecked());
+      MaterialSwitch battery = app.getWindow().getDecorView().findViewWithTag(CombinedQsSettings.HOME_BATTERY);
+      battery.performClick();
+      sw.performClick();
+      assertTrue(app.getContentResolver().call(CombinedQsSettings.URI, key, null, null).getBoolean(key));
+      assertFalse(readCombinedSetting(app));
+      c.recreate();
+      ShadowLooper.idleMainLooper();
+      app = c.get();
+      sw = app.getWindow().getDecorView().findViewWithTag(key);
+      assertTrue(sw.isChecked());
+      MaterialSwitch combined = app.getWindow().getDecorView().findViewWithTag("combined_qs");
+      combined.performClick();
+      ShadowLooper.idleMainLooper(400, java.util.concurrent.TimeUnit.MILLISECONDS);
+      assertTrue(sw.isShown());
+      sw.performClick();
+      assertFalse(app.getContentResolver().call(CombinedQsSettings.URI, key, null, null).getBoolean(key));
+      assertTrue(readCombinedSetting(app));
+      assertTrue(CombinedQsSettings.enabled(app, CombinedQsSettings.HOME_BATTERY));
+      combined.performClick();
+      ShadowLooper.idleMainLooper(400, java.util.concurrent.TimeUnit.MILLISECONDS);
+      assertTrue(sw.isShown());
+      for (String feature : Protocol.KEYS)
+        assertTrue(feature, app.getWindow().getDecorView().findViewWithTag(feature).isShown());
+    }
+  }
+
+  @Test public void headerDateProviderReadsSavedPreferenceWithoutAcceptingWrites() {
+    var context = org.robolectric.RuntimeEnvironment.getApplication();
+    CombinedQsSettingsProvider provider = Robolectric.setupContentProvider(CombinedQsSettingsProvider.class);
+    String key = CombinedQsSettings.HEADER_DATE_ENGLISH;
+    android.os.Bundle attemptedWrite = new android.os.Bundle();
+    attemptedWrite.putBoolean(key, true);
+    attemptedWrite.putBoolean("enabled", true);
+    assertFalse(provider.call(key, null, attemptedWrite).getBoolean(key));
+    assertFalse(CombinedQsSettings.enabled(context, key));
+    assertNull(provider.call("set", key, attemptedWrite));
+    assertFalse(CombinedQsSettings.enabled(context, key));
+    assertTrue(CombinedQsSettings.setEnabled(context, key, true));
+    assertTrue(provider.call(key, null, null).getBoolean(key));
+    assertThrows(UnsupportedOperationException.class,
+        () -> provider.insert(CombinedQsSettings.URI, new android.content.ContentValues()));
+    assertThrows(UnsupportedOperationException.class,
+        () -> provider.update(CombinedQsSettings.URI, new android.content.ContentValues(), null, null));
+    assertThrows(UnsupportedOperationException.class,
+        () -> provider.delete(CombinedQsSettings.URI, null, null));
+    assertTrue(CombinedQsSettings.enabled(context, key));
+  }
+
+  @Test public void credentialEntrySwitchPersistsWithoutChangingOtherLockscreenFeatures() {
+    android.content.Context context = org.robolectric.RuntimeEnvironment.getApplication();
+    String key = CombinedQsSettings.AOSP_CREDENTIAL_BOUNCER;
+    assertFalse(CombinedQsSettings.enabled(context, key));
+    CombinedQsSettings.setEnabled(context, CombinedQsSettings.AOSP_LOCKSCREEN_NOTIFICATIONS, true);
+    CombinedQsSettings.setEnabled(context, CombinedQsSettings.SCREENSHOT, true);
+    try (ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup()) {
+      MainActivity app = controller.get();
+      MaterialSwitch credential = app.getWindow().getDecorView().findViewWithTag(key);
+      assertFalse(credential.isChecked());
+      credential.performClick();
+      assertTrue(CombinedQsSettings.enabled(app, key));
+      assertTrue(CombinedQsSettings.enabled(app, CombinedQsSettings.AOSP_LOCKSCREEN_NOTIFICATIONS));
+      assertTrue(CombinedQsSettings.enabled(app, CombinedQsSettings.SCREENSHOT));
+      controller.recreate();
+      app = controller.get();
+      credential = app.getWindow().getDecorView().findViewWithTag(key);
+      assertTrue(credential.isChecked());
+      credential.performClick();
+      assertFalse(CombinedQsSettings.enabled(app, key));
+      assertTrue(CombinedQsSettings.enabled(app, CombinedQsSettings.AOSP_LOCKSCREEN_NOTIFICATIONS));
+      assertTrue(CombinedQsSettings.enabled(app, CombinedQsSettings.SCREENSHOT));
+    }
+    CombinedQsSettingsProvider provider = Robolectric.setupContentProvider(CombinedQsSettingsProvider.class);
+    android.os.Bundle attempted = new android.os.Bundle();
+    attempted.putBoolean(key, true);
+    assertFalse(provider.call(key, null, attempted).getBoolean(key));
+    assertFalse(CombinedQsSettings.enabled(context, key));
+  }
+
+  @Test public void pinAutoConfirmIsDefaultOffAndPersistsIndependentlyOfCredentialAppearance() {
+    android.content.Context context = org.robolectric.RuntimeEnvironment.getApplication();
+    String key = CombinedQsSettings.AOSP_PIN_AUTO_CONFIRM;
+    assertTrue(CombinedQsSettings.standalone(key));
+    assertFalse(CombinedQsSettings.enabled(context, key));
+    CombinedQsSettings.setEnabled(context, CombinedQsSettings.AOSP_LOCKSCREEN_NOTIFICATIONS, true);
+    try (ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup()) {
+      MainActivity app = controller.get();
+      MaterialSwitch autoConfirm = app.getWindow().getDecorView().findViewWithTag(key);
+      MaterialSwitch credential = app.getWindow().getDecorView().findViewWithTag(CombinedQsSettings.AOSP_CREDENTIAL_BOUNCER);
+      assertNotNull(autoConfirm);
+      assertTrue(autoConfirm.isEnabled());
+      assertFalse(autoConfirm.isChecked());
+      assertEquals(app.getString(R.string.launcher_icons_enable), autoConfirm.getText().toString());
+      assertFalse(credential.isChecked());
+      autoConfirm.performClick();
+      assertTrue(app.getContentResolver().call(CombinedQsSettings.URI, key, null, null).getBoolean(key));
+      assertFalse(CombinedQsSettings.enabled(app, CombinedQsSettings.AOSP_CREDENTIAL_BOUNCER));
+      assertTrue(CombinedQsSettings.enabled(app, CombinedQsSettings.AOSP_LOCKSCREEN_NOTIFICATIONS));
+      assertFalse(CombinedQsSettings.enabled(app, CombinedQsSettings.SCREENSHOT));
+      assertFalse(readCombinedSetting(app));
+      controller.recreate();
+      app = controller.get();
+      autoConfirm = app.getWindow().getDecorView().findViewWithTag(key);
+      credential = app.getWindow().getDecorView().findViewWithTag(CombinedQsSettings.AOSP_CREDENTIAL_BOUNCER);
+      assertTrue(autoConfirm.isChecked());
+      credential.performClick();
+      assertTrue(CombinedQsSettings.enabled(app, CombinedQsSettings.AOSP_CREDENTIAL_BOUNCER));
+      assertTrue(autoConfirm.isChecked());
+      credential.performClick();
+      assertFalse(CombinedQsSettings.enabled(app, CombinedQsSettings.AOSP_CREDENTIAL_BOUNCER));
+      assertTrue(CombinedQsSettings.enabled(app, key));
+      autoConfirm.performClick();
+      assertFalse(app.getContentResolver().call(CombinedQsSettings.URI, key, null, null).getBoolean(key));
+      assertTrue(CombinedQsSettings.enabled(app, CombinedQsSettings.AOSP_LOCKSCREEN_NOTIFICATIONS));
+      assertFalse(CombinedQsSettings.enabled(app, CombinedQsSettings.SCREENSHOT));
+      assertFalse(readCombinedSetting(app));
+    }
+  }
+
+  @Test public void pinAutoConfirmProviderExposesOnlyTheSavedPreference() {
+    var context = org.robolectric.RuntimeEnvironment.getApplication();
+    CombinedQsSettingsProvider provider = Robolectric.setupContentProvider(CombinedQsSettingsProvider.class);
+    String key = CombinedQsSettings.AOSP_PIN_AUTO_CONFIRM;
+    android.os.Bundle attemptedWrite = new android.os.Bundle();
+    attemptedWrite.putBoolean(key, true);
+    attemptedWrite.putBoolean("enabled", true);
+    assertFalse(provider.call(key, null, attemptedWrite).getBoolean(key));
+    assertNull(provider.call("set", key, attemptedWrite));
+    assertFalse(CombinedQsSettings.enabled(context, key));
+    assertTrue(CombinedQsSettings.setEnabled(context, key, true));
+    attemptedWrite.putBoolean(key, false);
+    attemptedWrite.putBoolean("enabled", false);
+    assertTrue(provider.call(key, null, attemptedWrite).getBoolean(key));
+    assertTrue(CombinedQsSettings.enabled(context, key));
+    assertThrows(UnsupportedOperationException.class,
+        () -> provider.insert(CombinedQsSettings.URI, new android.content.ContentValues()));
+    assertThrows(UnsupportedOperationException.class,
+        () -> provider.update(CombinedQsSettings.URI, new android.content.ContentValues(), null, null));
+    assertThrows(UnsupportedOperationException.class,
+        () -> provider.delete(CombinedQsSettings.URI, null, null));
+    assertTrue(CombinedQsSettings.enabled(context, key));
+  }
+
+  @Test public void screenshotAndLockscreenSwitchesPersistIndependently() {
+    try (ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup()) {
+      MainActivity app = controller.get();
+      MaterialSwitch screenshot = app.getWindow().getDecorView().findViewWithTag(CombinedQsSettings.SCREENSHOT);
+      MaterialSwitch lockscreen = app.getWindow().getDecorView().findViewWithTag(CombinedQsSettings.AOSP_LOCKSCREEN_NOTIFICATIONS);
+      assertFalse(screenshot.isChecked());
+      assertFalse(lockscreen.isChecked());
+      screenshot.performClick();
+      assertTrue(CombinedQsSettings.enabled(app, CombinedQsSettings.SCREENSHOT));
+      assertFalse(CombinedQsSettings.enabled(app, CombinedQsSettings.AOSP_LOCKSCREEN_NOTIFICATIONS));
+      lockscreen.performClick();
+      controller.recreate();
+      app = controller.get();
+      screenshot = app.getWindow().getDecorView().findViewWithTag(CombinedQsSettings.SCREENSHOT);
+      lockscreen = app.getWindow().getDecorView().findViewWithTag(CombinedQsSettings.AOSP_LOCKSCREEN_NOTIFICATIONS);
+      assertTrue(screenshot.isChecked());
+      assertTrue(lockscreen.isChecked());
+      screenshot.performClick();
+      assertFalse(CombinedQsSettings.enabled(app, CombinedQsSettings.SCREENSHOT));
+      assertTrue(CombinedQsSettings.enabled(app, CombinedQsSettings.AOSP_LOCKSCREEN_NOTIFICATIONS));
+      assertFalse(readCombinedSetting(app));
+    }
+  }
+
   @Test public void oldEnabledMobileOrderSettingIsIgnoredAfterUpgrade() {
     String key = "mobile_type_before_signal";
     var context = org.robolectric.RuntimeEnvironment.getApplication();
@@ -400,7 +578,9 @@ public class ScreenTest {
   }
 
   private void assertHomeSwitches(View decor) {
-    String[] settings = {"combined_qs", CombinedQsSettings.HOME_BATTERY,
+    String[] settings = {"combined_qs", CombinedQsSettings.HOME_BATTERY, CombinedQsSettings.ANDROID_17_STATUS_BAR,
+        CombinedQsSettings.HEADER_DATE_ENGLISH, CombinedQsSettings.AOSP_LOCKSCREEN_NOTIFICATIONS,
+        CombinedQsSettings.AOSP_CREDENTIAL_BOUNCER, CombinedQsSettings.AOSP_PIN_AUTO_CONFIRM,
         CombinedQsSettings.PERMISSION_DIALOG, CombinedQsSettings.BLUETOOTH_DETAILS,
         CombinedQsSettings.LAUNCHER_ICONS, CombinedQsSettings.SCREENSHOT};
     for (String key : Protocol.KEYS) assertTrue(key, decor.findViewWithTag(key) instanceof MaterialSwitch);

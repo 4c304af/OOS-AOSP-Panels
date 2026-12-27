@@ -35,7 +35,17 @@ final class ShadeLayout {
   private Object headerSize;
   private boolean open, lockedShade;
   private boolean measuringExpanded;
+  private final CompactQsRoot compactRoot = new CompactQsRoot();
   private boolean measuringStackedGrid;
+  private final java.util.Map<Object, WeakReference<ShadeDecor>> compactScrollBodies = new java.util.WeakHashMap<>();
+  private final java.util.Set<Class<?>> compactScrollClasses = new java.util.HashSet<>();
+  private final ThreadLocal<CompactScroller> compactScroller = new ThreadLocal<>();
+  private int compactWeights, compactScrollers, compactRoots;
+  private static final class CompactScroller {
+    final ShadeDecor owner;
+    boolean sized;
+    CompactScroller(ShadeDecor owner) { this.owner = owner; }
+  }
   private float qsExpansion, headerTranslation;
   float shadeExpansion;
   private String warning = "";
@@ -69,9 +79,13 @@ final class ShadeLayout {
     qsExpansion = 0;
     headerTranslation = 0;
     warning = "";
+    compactScrollBodies.clear();
   }
 
   void warn(Throwable failure) {
+    while ((failure instanceof java.lang.reflect.InvocationTargetException
+        || failure instanceof java.lang.reflect.UndeclaredThrowableException)
+        && failure.getCause() != null) failure = failure.getCause();
     String message = failure.toString();
     if (message.equals(warning)) return;
     warning = message;
@@ -119,7 +133,13 @@ final class ShadeLayout {
       runtime.module.hook(expandedElement).setId("native-panels:expanded-header-space").intercept(chain -> {
         boolean previous = measuringExpanded;
         measuringExpanded = chain.getThisObject() == selected.get();
-        try { return chain.proceed(); } finally { measuringExpanded = previous; }
+        ShadeDecor owner = decor.get();
+        Boolean previousRoot = compactRoot.enter(measuringExpanded && owner != null && owner.compactExpandedLayout());
+        try { return chain.proceed(); }
+        finally {
+          compactRoot.leave(previousRoot);
+          measuringExpanded = previous;
+        }
       });
       runtime.module.deoptimize(expandedElement);
       Class<?> fragmentModel = runtime.type("com.android.systemui.qs.composefragment.viewmodel.QSFragmentComposeViewModel");
@@ -157,9 +177,7 @@ final class ShadeLayout {
         if (owner != null && chain.getThisObject() == model.get()) {
           // Subscribe both QQS and QS padding to measured inset changes after rotation.
           if (headerSize != null && readHeaderSize != null) readHeaderSize.invoke(headerSize);
-          boolean split = owner.splitLayout();
-          if (measuringExpanded) return owner.expandedGridHeaderHeight(split);
-          return split ? owner.gridHeaderHeight() : Math.max(original, owner.headerHeight());
+          return owner.sceneHeaderHeight(original, measuringExpanded);
         }
         return original;
       });
@@ -205,10 +223,106 @@ final class ShadeLayout {
         return chain.proceed();
       });
       try { installHeaderSlot(fragment, composer); } catch (Exception e) { warn(e); }
+      try { installCompactFooter(fragment, composer); } catch (Exception e) { warn(e); }
       try { media.install(composer); } catch (Exception e) { warn(e); }
       try { installStackedMediaSpacing(composer); } catch (ReflectiveOperationException e) { warn(e); }
       installSlider(composer);
     } catch (Exception e) { warn(e); }
+  }
+
+  private void installCompactFooter(Class<?> fragment, Class<?> composer) throws Exception {
+    Class<?> modifier = runtime.type("androidx.compose.ui.Modifier");
+    Class<?> two = runtime.type("kotlin.jvm.functions.Function2");
+    Class<?> three = runtime.type("kotlin.jvm.functions.Function3");
+    Object base = modifier.getField("Companion").get(null);
+    Class<?> sizes = runtime.type("androidx.compose.foundation.layout.SizeKt");
+    Method fillWidth = sizes.getMethod("fillMaxWidth", modifier, float.class);
+    Method fillHeight = sizes.getMethod("fillMaxHeight", modifier, float.class);
+    Method fillSize = sizes.getMethod("fillMaxSize", modifier, float.class);
+    // QuickSettingsElement's default root modifier is inlined to Modifier.Companion.
+    // Keep its full scene bounds through the modifier it actually uses. Otherwise
+    // content-sized weights also shrink the scene root during anchored transitions.
+    Method semanticAction = fragment.getDeclaredMethod("collapseExpandSemanticAction", modifier, String.class);
+    runtime.module.hook(semanticAction).setId("native-panels:compact-qs-root-height")
+        .intercept(compactRoot.heightHook(fillHeight, () -> compactRoots++));
+    runtime.module.hook(fillSize).setId("native-panels:compact-qs-scroll-height").intercept(chain -> {
+      CompactScroller scope = compactScroller.get();
+      if (scope != null && !scope.sized && scope.owner == decor.get()
+          && scope.owner.compactExpandedLayout() && chain.getArg(0) == base && (Float) chain.getArg(1) == 1f) {
+        // The first modifier of the owned scroller is fillMaxSize. Keep its width
+        // and the original onPlaced/onSizeChanged/verticalScroll chain, so both
+        // the native scroll bounds and pointer coordinates follow its real size.
+        scope.sized = true;
+        compactScrollers++;
+        return fillWidth.invoke(null, base, 1f);
+      }
+      return chain.proceed();
+    });
+    // The ROM's scroller calls the Kotlin default bridge. Restore its call to
+    // fillMaxSize when ART has already inlined that call into the bridge.
+    runtime.module.deoptimize(sizes.getMethod("fillMaxSize$default", modifier,
+        float.class, int.class, Object.class));
+    Class<?> weightType = runtime.type("androidx.compose.foundation.layout.LayoutWeightElement");
+    Method getWeight = weightType.getMethod("getWeight");
+    Method then = modifier.getMethod("then", modifier);
+    Method fold = modifier.getMethod("foldIn", Object.class, two);
+    Class<?> column = runtime.type("androidx.compose.foundation.layout.ColumnScopeInstance");
+    Object columnScope = column.getField("INSTANCE").get(null);
+    Method weight = column.getMethod("weight", modifier, float.class, boolean.class);
+    Class<?> elements = runtime.type("com.android.systemui.qs.shared.ui.QuickSettings$Elements");
+    Object contentKey = elements.getMethod("getQuickSettingsContent").invoke(elements.getField("INSTANCE").get(null));
+    Method element = runtime.type("com.android.compose.animation.scene.content.ContentScopeImpl")
+        .getMethod("Element", runtime.type("com.android.compose.animation.scene.ElementKey"), modifier, three, composer, int.class);
+    runtime.module.hook(element).setId("native-panels:compact-qs-footer").intercept(chain -> {
+      ShadeDecor owner = decor.get();
+      if (!measuringExpanded || owner == null || !owner.compactExpandedLayout()
+          || !contentKey.equals(chain.getArg(0)) || !ownsComposition(owner, chain.getArg(3))) return chain.proceed();
+      bindCompactScroller(chain.getArg(2), owner);
+      Object rebuild = Proxy.newProxyInstance(two.getClassLoader(), new Class<?>[]{two}, (proxy, method, args) ->
+          switch (method.getName()) {
+            case "invoke" -> weightType.isInstance(args[1])
+                ? weight.invoke(columnScope, args[0], getWeight.invoke(args[1]), false)
+                : then.invoke(args[0], args[1]);
+            case "equals" -> proxy == args[0];
+            case "hashCode" -> System.identityHashCode(proxy);
+            case "toString" -> "QS content-sized weight";
+            default -> throw new UnsupportedOperationException(method.getName());
+          });
+      Object[] args = chain.getArgs().toArray();
+      // fill=false preserves the maximum available scroll height while allowing
+      // short content to end next to the native footer. The outer scene still
+      // fills the shade and keeps its original gestures and footer callbacks.
+      args[1] = fold.invoke(args[1], base, rebuild);
+      compactWeights++;
+      return chain.proceed(args);
+    });
+    // R8 can put the scroller body in a static bridge on the fragment.
+    for (Method method : fragment.getDeclaredMethods())
+      if (method.getName().contains("$r8$lambda$")) runtime.module.deoptimize(method);
+  }
+
+  private void bindCompactScroller(Object composable, ShadeDecor owner) throws Exception {
+    java.lang.reflect.Field block = Reflect.optionalField(composable.getClass(), "_block");
+    Object body = block == null ? composable : block.get(composable);
+    if (body == null) return;
+    Class<?> type = body.getClass();
+    if (!compactScrollClasses.contains(type)) {
+      Method invoke = Reflect.method(type, "invoke", Object.class, Object.class, Object.class);
+      runtime.module.hook(invoke).setId("native-panels:compact-scroller:" + type.getName()).intercept(chain -> {
+        WeakReference<ShadeDecor> reference = compactScrollBodies.get(chain.getThisObject());
+        ShadeDecor current = reference == null ? null : reference.get();
+        if (current == null || current != decor.get() || !current.compactExpandedLayout()) return chain.proceed();
+        CompactScroller previous = compactScroller.get();
+        compactScroller.set(new CompactScroller(current));
+        try { return chain.proceed(); }
+        finally { if (previous == null) compactScroller.remove(); else compactScroller.set(previous); }
+      });
+      runtime.module.deoptimize(invoke);
+      compactScrollClasses.add(type);
+    }
+    // Bind the actual block instead of wrapping ComposableLambdaImpl: its own
+    // restart can run independently of the parent Element composition.
+    compactScrollBodies.put(body, new WeakReference<>(owner));
   }
 
   private void installStackedMediaSpacing(Class<?> composer) throws ReflectiveOperationException {
@@ -483,6 +597,7 @@ final class ShadeLayout {
     runtime.settingsLaunch.panelState(open, value, restricted);
     open = value;
     lockedShade = restricted;
+    media.visibility(value && !restricted);
     ShadeDecor owner = decor.get();
     if (owner != null) owner.setOpen(value, restricted);
   }
@@ -545,6 +660,13 @@ final class ShadeLayout {
     return owner != null && owner.frame.isAttachedToWindow() ? owner : null;
   }
 
+  // The pane geometry decides, not the ROM's split flag: a tablet keeps one centred
+  // column while still reporting the split shade.
+  boolean splitShade() {
+    ShadeDecor owner = decor.get();
+    return owner != null && owner.splitLayout();
+  }
+
   boolean hasCombinedGrid() { return selected.get() != null && decor.get() != null; }
 
   void refreshClockFormat() {
@@ -575,7 +697,8 @@ final class ShadeLayout {
 
   String report() {
     ShadeDecor current = decor.get();
-    return (current == null ? "QS layout: no frame" : current.report() + " qsExpansion=" + qsExpansion + "\n" + touch.report() + "\n" + media.report() + "\nQS notification scrim: " + notificationScrim.report() + "\nQS notification cards: " + cards.report() + "\n" + runtime.settingsLaunch.report() + (warning.isEmpty() ? "" : "\nQS layout warning: " + warning))
+    return (current == null ? "QS layout: no frame" : current.report() + " qsExpansion=" + qsExpansion
+        + " compactWeight/scroll/root=" + compactWeights + "/" + compactScrollers + "/" + compactRoots + "\n" + touch.report() + "\n" + media.report() + "\nQS notification scrim: " + notificationScrim.report() + "\nQS notification cards: " + cards.report() + "\n" + runtime.settingsLaunch.report() + (warning.isEmpty() ? "" : "\nQS layout warning: " + warning))
         + "\n" + brightness.report();
   }
 

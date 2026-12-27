@@ -141,7 +141,40 @@ final class CombinedEditorTiles {
     deoptimize("com.android.systemui.qs.panels.ui.viewmodel.toolbar.EditModeButtonViewModel$onButtonClick$1", "invokeSuspend");
     try { installRecorderPreview(interactor, tile, state, spec, commonIcon, category); }
     catch (ReflectiveOperationException absent) { /* Other editor versions keep their native preview. */ }
+    installRestoreGuard();
     status = "ready";
+  }
+
+  // The ROM restores a backed-up tile list behind the editor and rewrites sysui_qs_tiles,
+  // which put the shade back to its old layout a while after an edit. While this module
+  // owns the shade, the layout the user just saved is the one to keep.
+  private void installRestoreGuard() {
+    try {
+      // The vendor backup proxy feeds the restore straight into the QS store.
+      Class<?> proxy = runtime.type("com.oplus.systemui.qs.pipeline.data.event.QSBackupRestoreProxy");
+      Method restore = proxy.getDeclaredMethod("onRestore", Context.class, java.util.HashMap.class);
+      runtime.module.hook(restore).setId("native-panels:qs-backup-restore")
+          .setExceptionMode(XposedInterface.ExceptionMode.PROTECTIVE)
+          .intercept(chain -> runtime.combinedQs.status == R.string.combined_selected
+              ? null : chain.proceed());
+    } catch (ReflectiveOperationException | RuntimeException absent) {
+      runtime.module.log(Log.WARN, "OOSNativePanels", "QS backup restore guard", absent);
+    }
+    try {
+      Class<?> restore = runtime.type("com.android.systemui.qs.pipeline.data.model.RestoreData");
+      Method reconcile = runtime.type(
+              "com.android.systemui.qs.pipeline.data.repository.TileSpecSettingsRepository")
+          .getDeclaredMethod("reconcileRestore", restore, Set.class,
+              runtime.type("kotlin.coroutines.Continuation"));
+      Object unit = runtime.type("kotlin.Unit").getField("INSTANCE").get(null);
+      runtime.module.hook(reconcile).setId("native-panels:qs-restore-guard")
+          .setExceptionMode(XposedInterface.ExceptionMode.PROTECTIVE)
+          .intercept(chain -> runtime.combinedQs.status == R.string.combined_selected
+              ? unit : chain.proceed());
+      runtime.module.deoptimize(reconcile);
+    } catch (ReflectiveOperationException | RuntimeException absent) {
+      runtime.module.log(Log.WARN, "OOSNativePanels", "QS restore guard", absent);
+    }
   }
 
   private void installRecorderPreview(Class<?> interactor, Class<?> tile, Class<?> state, Class<?> spec,

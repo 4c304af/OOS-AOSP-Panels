@@ -1,0 +1,23 @@
+Android 17 mobile status bar drawables
+
+The Android Open Source Project distributes these drawables under the Apache License,
+Version 2.0. The original copyright and license notices are preserved. This notice
+also covers ic_mobile_1_4_bar_error.xml, which has no individual license header.
+
+The aosp17_*_mobiledata.xml resources are the same revision's updated RAT artwork
+(ic_*_mobiledata_updated.xml), including 5G, LTE and their native variants.
+
+Source revision 94b4c163b7dfe5ce3607f7bb8456f9573f7de57d, Android 17.0.0_r1
+https://android.googlesource.com/platform/frameworks/base/+/94b4c163b7dfe5ce3607f7bb8456f9573f7de57d/packages/SettingsLib/res/drawable/
+
+Battery clock font
+
+res/font/battery_clock.otf and battery_clock_status.otf are derived from the Zero through Nine paths in
+BatteryGlyph.kt, Copyright (C) 2025 The Android Open Source Project, Apache-2.0.
+The conversion preserves the battery digit design and adds matching colons
+and whitespace for clocks. The expanded face uses lighter strokes with its
+height normalized after the inward outline offset; the small-clock face
+retains the original strokes.
+The original paths and reproducible generator are under tools/.
+
+https://android.googlesource.com/platform/frameworks/base/+/94b4c163b7dfe5ce3607f7bb8456f9573f7de57d/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/battery/shared/ui/BatteryGlyph.kt

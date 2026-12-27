@@ -9,7 +9,8 @@ public class SplitShadeRotationTest {
     float[] alpha = {0f, 0f, 0f, .5f, 1f, 1f, .5f, 0f, 0f};
     for (int i = 0; i < progress.length; i++) {
       assertEquals(alpha[i], ShadePullMotion.splitContentAlpha(progress[i]), .0001f);
-      assertEquals(Math.round(128f * alpha[i]), NotificationStackScrim.surfaceAlpha(progress[i], 1f, true));
+      assertEquals(255f * NotificationStackScrim.SURFACE_OPACITY * alpha[i],
+          NotificationStackScrim.surfaceAlpha(progress[i], 1f, true), 1f);
     }
     assertEquals(0f, ShadePullMotion.splitContentAlpha(Float.NaN), 0f);
   }
@@ -30,5 +31,22 @@ public class SplitShadeRotationTest {
     assertTrue(SplitShadeChrome.narrow(950, 2048));
     assertFalse(SplitShadeChrome.narrow(2048, 2048));
     assertFalse(SplitShadeChrome.narrow(0, 2048));
+  }
+
+  @Test public void centredTabletColumnIsNotASplitShade() {
+    // Measured OPD2513 landscape frame: qs_frame 1071+1250, stack 1178+1206 in a 3392 window.
+    assertFalse(SplitShadeChrome.separated(1071, 1250, 1178, 1206, 3392));
+    // Both panes squeezed into the left half are still one column.
+    assertFalse(SplitShadeChrome.separated(0, 1250, 100, 1206, 3392));
+  }
+
+  @Test public void oppositePanesAreASplitShadeInBothDirections() {
+    assertTrue(SplitShadeChrome.separated(1696, 1696, 0, 1696, 3392));
+    assertTrue(SplitShadeChrome.separated(0, 1696, 1696, 1696, 3392));
+  }
+
+  @Test public void unplacedPanesKeepTheNativeDecision() {
+    assertTrue(SplitShadeChrome.separated(0, 0, 100, 1206, 3392));
+    assertTrue(SplitShadeChrome.separated(1071, 1250, 1178, 1206, 0));
   }
 }

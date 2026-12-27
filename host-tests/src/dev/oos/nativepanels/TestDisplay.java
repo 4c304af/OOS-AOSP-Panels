@@ -38,13 +38,13 @@ public class TestDisplay {
   stack.scroll=0;stack.row.top=90;
   expect(stack.padding==0,"native stack begins below the header in this example");
   expect(surface.onSystemPadding(84f)==0,"native updates preserved while active");
-  n.update(frame,.5f,1);expect(((Paint)field(surface,"paint").get(surface)).getAlpha()==Math.round(128 * ShadePullMotion.splitContentAlpha(.5f)),"split fade");
+  n.update(frame,.5f,1);expect(((Paint)field(surface,"paint").get(surface)).getAlpha()==Math.round(255 * ShadePullMotion.splitContentAlpha(.5f)),"opaque split surface follows pull fade");
   stack.x=0;stack.w=1900;n.update(frame,1,1);expect(rect(surface).equals("950,65,1900,865"),"full-window scroller limited to right pane");
   frame.x=980;frame.rtl=1;n.update(frame,1,1);expect(rect(surface).equals("0,65,950,865"),"mirrored left pane");
   stack.visibility=8;n.update(frame,1,1);expect(surface.visibility==4,"hidden stack hides column");
   stack.visibility=0;frame.rtl=0;frame.context.res.config.orientation=1;panel.w=950;panel.h=1900;frame.w=950;
   n.update(frame,1,0);expect(stack.padding==84,"latest native row padding restored");expect(!n.isSplit() && !group.list.contains(surface),"portrait removes split surface even with stale controller flag");
-  expect(rect(n).equals("0,760,1900,900"),"portrait clip restored");
+  expect(rect(n).equals("0,0,950,1900"),"single-column shade covers its actual window: "+rect(n));
   expect(((Paint)field(n,"paint").get(n)).getColor()==light,"landscape and portrait match including alpha");
   ViewGroup translated=new ViewGroup();translated.parent=panel;translated.top=30;translated.y=-135;frame.parent=translated;frame.top=4;frame.y=275;
   expect(SplitShadeChrome.layoutCoordinate(frame,false)==34,"layout origin excludes pull translation");
