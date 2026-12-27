@@ -74,6 +74,18 @@ public class SettingsBackupTest {
         .putExtra(Protocol.RESTORE, copy));
   }
 
+  @Test public void shareSheetIsOptInAndNotASystemUiPreference() throws Exception {
+    String json = document();
+    String key = CombinedQsSettings.SHARE_SHEET;
+    String entry = "\"" + key + "\": false,";
+    assertTrue(json.contains(entry));
+    Bundle old = parse(json.replace(entry, ""));
+    assertFalse(old.getBoolean(key, true));
+    Bundle restored = parse(json.replace(entry, entry.replace("false", "true")));
+    assertTrue(restored.getBoolean(key));
+    assertFalse(SettingsBackup.systemUi(restored).containsKey(key));
+  }
+
   @Test public void legacyCardPreferenceIsIgnoredWithoutLosingOtherSettings() throws Exception {
     String json = document();
     assertFalse(Protocol.isFeature("notification_cards"));

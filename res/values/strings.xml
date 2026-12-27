@@ -26,6 +26,12 @@
     <string name="channels_desc">Long-press a notification to manage its channels</string>
     <string name="flashlight">Flashlight brightness</string>
     <string name="ime">AOSP keyboard picker</string>
+    <string name="share_sheet">AOSP-style Sharesheet (experimental)</string>
+    <string name="share_scope_requesting">Approve the LSPosed request for IntentResolver.</string>
+    <string name="share_scope_setup">Tap Continue setup to add IntentResolver to the module scope.</string>
+    <string name="restart_share">Restart share panel</string>
+    <string name="share_restarted">The change will apply the next time you share.</string>
+    <string name="share_restart_failed">Could not restart the share panel. Check root access and try again.</string>
     <string name="permission_dialogs">AOSP permission dialogs</string>
     <string name="permission_dialogs_not_seen">No new permission dialog has been reported yet.</string>
     <string name="permission_scope_connecting">Connecting to LSPosed…</string>

@@ -190,7 +190,6 @@ final class ShadeDecor implements View.OnAttachStateChangeListener, ViewTreeObse
     battery = new TextView(context);
     battery.setTextSize(14);
     estimateLabel = new TextView(context);
-    estimateLabel.setTextSize(14);
     estimateLabel.setPaddingRelative(dp(4), 0, 0, 0);
     estimate = new QsBatteryEstimate(context, estimateLabel);
     for (TextView text : new TextView[]{clock, date, battery, estimateLabel}) {
@@ -211,13 +210,12 @@ final class ShadeDecor implements View.OnAttachStateChangeListener, ViewTreeObse
     header.addView(details, new LinearLayout.LayoutParams(-2, -2));
     header.addView(estimateLabel, new LinearLayout.LayoutParams(-2, -2));
     details.addView(battery);
-    statusIcons = runtime == null ? null : new CombinedStatusIcons(runtime, details, battery);
+    statusIcons = runtime == null ? null : new CombinedStatusIcons(runtime, details, battery, this::sizeEstimate);
     header.setVisibility(View.INVISIBLE);
   }
 
   private void applyHeaderTypography() {
-    // Android 17's QS header theme and VariableDayDate share this family. Only
-    // bodyMediumEmphasized (the date) explicitly requests weight 500.
+    // VariableDayDate and BatteryWithEstimate both use bodyMediumEmphasized.
     Typeface family = Typeface.create("variable-body-medium-emphasized", Typeface.NORMAL);
     Typeface medium = Typeface.create(family, 500, false);
     // Android silently returns DEFAULT when the ROM lacks the named family.
@@ -226,9 +224,21 @@ final class ShadeDecor implements View.OnAttachStateChangeListener, ViewTreeObse
     date.setTypeface(medium);
     date.setLetterSpacing(0f);
     date.setTextSize(14f);
+    estimateLabel.setTypeface(medium);
+    estimateLabel.setLetterSpacing(0f);
+    sizeEstimate(statusIcons == null ? 0 : statusIcons.signalHeight());
     int size = id("status_bar_clock_size", "dimen");
     if (size == 0) clock.setTextSize(14f);
     else clock.setTextSize(TypedValue.COMPLEX_UNIT_PX, context.getResources().getDimension(size));
+  }
+
+  void sizeEstimate(int signalHeight) {
+    if (signalHeight > 0) {
+      estimateLabel.setTextSize(TypedValue.COMPLEX_UNIT_PX, signalHeight * 14f / 13f);
+    } else {
+      int factor = id("status_bar_icon_scale_factor", "dimen");
+      estimateLabel.setTextSize(14f * (factor == 0 ? 1f : context.getResources().getFloat(factor)));
+    }
   }
 
   ImageButton createBrightnessButton(Context host) {

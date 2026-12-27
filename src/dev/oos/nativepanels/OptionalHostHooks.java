@@ -9,6 +9,10 @@ final class OptionalHostHooks {
   }
 
   static void install(ModuleEntry module, String packageName, ClassLoader loader) {
+    if (ShareSheetHook.PACKAGE.equals(packageName)) {
+      module.installPart("sharesheet", () -> new ShareSheetHook().install(module, loader));
+      return;
+    }
     if (ScreenshotPreview.PACKAGE.equals(packageName)) {
       module.installPart("screenshot-preview", () -> ScreenshotPreview.install(module, loader));
       return;

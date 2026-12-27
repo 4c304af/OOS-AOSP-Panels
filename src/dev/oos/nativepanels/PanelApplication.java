@@ -8,7 +8,7 @@ public final class PanelApplication extends Application {
   private SettingsPublisher publisher;
   private PermissionDialogScope permissionScope;
   private BluetoothDetailsScope bluetoothDetailsScope;
-  private OptionalSettingsScope launcherScope, screenshotScope, frameworkScope;
+  private OptionalSettingsScope launcherScope, screenshotScope, frameworkScope, shareScope;
 
   @Override public void onCreate() {
     super.onCreate();
@@ -17,6 +17,16 @@ public final class PanelApplication extends Application {
   }
 
   SettingsPublisher publisher() { return publisher; }
+
+  OptionalSettingsScope shareScope() {
+    if (shareScope == null) {
+      shareScope = new OptionalSettingsScope(this, CombinedQsSettings.SHARE_SHEET,
+          java.util.List.of(ShareSheetHook.PACKAGE),
+          OptionalSettingsScope.background("ShareSheetRestart", RootRestart::restartShareSheet), false);
+      shareScope.connect();
+    }
+    return shareScope;
+  }
 
   OptionalSettingsScope screenshotScope() {
     if (screenshotScope == null) {

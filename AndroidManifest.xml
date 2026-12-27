@@ -6,6 +6,7 @@
     <queries>
         <package android:name="com.android.systemui" />
         <package android:name="com.android.launcher" />
+        <package android:name="com.android.intentresolver" />
         <package android:name="com.oplus.screenshot" />
         <package android:name="com.google.android.permissioncontroller" />
         <package android:name="com.android.permissioncontroller" />
@@ -22,6 +23,8 @@
         <provider android:name=".LauncherIconSettingsProvider" android:authorities="dev.oos.nativepanels.launchericons"
             android:directBootAware="true" android:exported="true" />
         <provider android:name=".ScreenshotSettingsProvider" android:authorities="dev.oos.nativepanels.screenshot"
+            android:directBootAware="true" android:exported="true" />
+        <provider android:name=".ShareSheetSettingsProvider" android:authorities="dev.oos.nativepanels.sharesheet"
             android:directBootAware="true" android:exported="true" />
         <service android:name=".NativeRecordingTile" android:icon="@drawable/ic_screenrecord"
             android:label="@string/native_recording" android:exported="true"

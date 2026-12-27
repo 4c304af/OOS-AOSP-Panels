@@ -163,6 +163,13 @@ public class QsBatteryEstimateTest {
     TextView date = (TextView) row.getChildAt(1);
     LinearLayout details = (LinearLayout) row.getChildAt(2);
     TextView estimate = (TextView) row.getChildAt(3);
+    assertEquals(date.getTextSize(), estimate.getTextSize(), 0f);
+    assertEquals(date.getTypeface(), estimate.getTypeface());
+    assertEquals(date.getLetterSpacing(), estimate.getLetterSpacing(), 0f);
+    decor.sizeEstimate(39);
+    assertEquals(42f, estimate.getTextSize(), .01f);
+    decor.sizeEstimate(0);
+    assertEquals(date.getTextSize(), estimate.getTextSize(), 0f);
     details.addView(new View(app), 96, 22);
     date.setText("12月27日(日)");
     estimate.setText("18:45 まで");

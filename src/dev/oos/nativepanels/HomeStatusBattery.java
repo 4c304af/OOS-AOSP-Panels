@@ -37,6 +37,7 @@ final class HomeStatusBattery extends FrameLayout implements ViewTreeObserver.On
   private final ShadeBattery battery;
   private final BatteryAccessibility accessibility;
   private final BatteryFrameSize frameSize;
+  private final StatusIconSize signal;
   private final Space attributionSpace;
   private int extraWidth;
   private final Method currentIcon, tintColor, contentOffset;
@@ -90,6 +91,7 @@ final class HomeStatusBattery extends FrameLayout implements ViewTreeObserver.On
     tintColor = Reflect.method(currentIcon.getReturnType(), "getTintColor");
     contentOffset = Reflect.method(original.getClass(), "getTransXForCoord");
     frameSize = BatteryFrameSize.read(r);
+    signal = new StatusIconSize(getResources());
     attributionSpace = new Space(ctx);
     attributionSpace.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
     battery = new ShadeBattery(r, ctx, Color.WHITE);
@@ -189,8 +191,14 @@ final class HomeStatusBattery extends FrameLayout implements ViewTreeObserver.On
     warn("display", e);
   }
 
-  static int extraWidth(int renderedWidth, int normalWidth, float scale) {
-    return (int)Math.ceil(Math.max(0, renderedWidth - normalWidth) * scale);
+  static int extraWidth(int renderedWidth, int normalWidth, int slotWidth) {
+    // Reserve any missing width before the external percent, including the charging glyph.
+    return Math.max(0, renderedWidth - Math.min(normalWidth, slotWidth));
+  }
+
+  static float batteryLeft(RectF slot, int normalWidth, int renderedWidth, boolean rtl) {
+    float inset = Math.max(0f, (slot.width() - normalWidth) / 2f);
+    return rtl ? slot.right - inset - renderedWidth : slot.left + inset;
   }
 
   private boolean setExtraWidth(int width) {
@@ -245,16 +253,16 @@ final class HomeStatusBattery extends FrameLayout implements ViewTreeObserver.On
       bounds.offset(original.getLeft(), original.getTop());
       View view = battery.view;
       if (view.getWidth() <= 0 || view.getHeight() <= 0) return false;
-      int neutralWidth = frameSize.normalWidth(view.getHeight());
-      float scale = BatteryFrameSize.fitScale(neutralWidth, view.getHeight(), bounds.width(), bounds.height());
-      if (scale <= 0) return false;
+      float scale = BatteryFrameSize.scale(signal.height(), view.getHeight());
+      int neutralWidth = frameSize.normalWidth(Math.round(view.getHeight() * scale));
+      if (neutralWidth <= 0 || bounds.isEmpty()) return false;
       view.setScaleX(scale);
       view.setScaleY(scale);
-      requiredExtraWidth = extraWidth(view.getWidth(), neutralWidth, scale);
-      float left = bounds.centerX() - neutralWidth * scale / 2f;
-      if (getLayoutDirection() == LAYOUT_DIRECTION_RTL) left -= (view.getWidth() - neutralWidth) * scale;
-      view.setTranslationX(artworkLeft(left, keyguard,
-          getLayoutDirection() == LAYOUT_DIRECTION_RTL, getResources().getDisplayMetrics().density));
+      int rendered = Math.round(view.getWidth() * scale);
+      requiredExtraWidth = extraWidth(rendered, neutralWidth, slot.getWidth());
+      boolean rtl = getLayoutDirection() == LAYOUT_DIRECTION_RTL;
+      float left = batteryLeft(bounds, neutralWidth, rendered, rtl);
+      view.setTranslationX(artworkLeft(left, keyguard, rtl, getResources().getDisplayMetrics().density));
       view.setTranslationY(bounds.centerY() - view.getHeight() * scale / 2f);
       view.setAlpha(artworkAlpha(color, original.getAlpha(), slot.getAlpha()));
       return true;
@@ -306,6 +314,7 @@ final class HomeStatusBattery extends FrameLayout implements ViewTreeObserver.On
   }
 
   void neighbour(String slot, boolean mobile) {
+    if (icons != null) signal.update(icons);
     adjacentSlot = slot;
     mobileAdjacent = mobile;
     scheduleGap();
@@ -350,7 +359,7 @@ final class HomeStatusBattery extends FrameLayout implements ViewTreeObserver.On
   String spacingReport() {
     if (icons == null) return "no icon container";
     return "slot=" + adjacentSlot + " replacement=" + ready + " base=" + endPadding.base
-        + "px extra=" + endPadding.extra + "px actualEnd=" + icons.getPaddingEnd() + "px";
+        + "px extra=" + endPadding.extra + "px actualEnd=" + icons.getPaddingEnd() + "px signal=" + signal.report();
   }
 
   static int cellInset(boolean replacement, boolean mobile, float density) {

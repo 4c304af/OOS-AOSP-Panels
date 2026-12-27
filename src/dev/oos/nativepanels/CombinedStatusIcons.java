@@ -14,7 +14,10 @@ final class CombinedStatusIcons implements View.OnAttachStateChangeListener {
   private final View percentFallback;
   private ViewGroup icons;
   private ShadeBattery battery;
-  private View batteryHost;
+  private QsBatteryView batteryHost;
+  private final StatusIconSize signal;
+  private final java.util.function.IntConsumer onSignalSize;
+  private final View.OnLayoutChangeListener measureSignal = (v,l,t,r,b,ol,ot,or,ob) -> updateSignal();
   private View chip;
   private Object manager, controller, privacy;
   private Method getSlot, addGroup, removeGroup;
@@ -23,9 +26,11 @@ final class CombinedStatusIcons implements View.OnAttachStateChangeListener {
   private android.content.ContentResolver settings;
   private final android.database.ContentObserver percentObserver;
 
-  CombinedStatusIcons(PanelRuntime r, LinearLayout row, View percent) {
+  CombinedStatusIcons(PanelRuntime r, LinearLayout row, View percent, java.util.function.IntConsumer onSignalSize) {
     this.r = r;
+    this.onSignalSize = onSignalSize;
     this.row = row;
+    signal = new StatusIconSize(row.getResources());
     percentFallback = percent;
     percentObserver = new android.database.ContentObserver(r.main) {
       @Override public void onChange(boolean selfChange) { updatePercent(); }
@@ -52,9 +57,10 @@ final class CombinedStatusIcons implements View.OnAttachStateChangeListener {
     manager = group;
     try {
       battery = new ShadeBattery(r, context, tint);
-      batteryHost = QsBatteryView.forHeader(r, header, battery.view);
+      batteryHost = new QsBatteryView(battery.view);
       row.addView(batteryHost, row.indexOfChild(percentFallback), params(-2));
       percentFallback.setVisibility(View.GONE);
+      icons.addOnLayoutChangeListener(measureSignal);
     } catch (Throwable e) { battery = null; r.combinedQs.layout.warn(e); }
     try {
       Class<?> type = r.type("com.android.systemui.privacy.OngoingPrivacyChip");
@@ -68,6 +74,16 @@ final class CombinedStatusIcons implements View.OnAttachStateChangeListener {
     updateSpacing();
     tint(tint);
     observeGroup(iconController, r.type("com.android.systemui.statusbar.phone.ui.IconManager"));
+  }
+
+  int signalHeight() { return signal.height(); }
+
+  private void updateSignal() {
+    int previous = signal.height();
+    int pixels = signal.update(icons);
+    if (pixels == previous) return;
+    batteryHost.matchHeight(pixels);
+    onSignalSize.accept(pixels);
   }
 
   void observeGroup(Object iconController, Class<?> managerType) throws ReflectiveOperationException {
@@ -130,6 +146,7 @@ final class CombinedStatusIcons implements View.OnAttachStateChangeListener {
   @Override public void onViewDetachedFromWindow(View v) { attached(false); }
 
   void dispose() {
+    if (icons != null) icons.removeOnLayoutChangeListener(measureSignal);
     if (icons != null) icons.removeOnAttachStateChangeListener(this);
     attached(false);
   }
@@ -180,7 +197,6 @@ final class CombinedStatusIcons implements View.OnAttachStateChangeListener {
     if (manager == null) return;
     try {
       if (active) {
-        if (batteryHost instanceof QsBatteryView fitted) fitted.refreshSlot();
         if (icons.isAttachedToWindow()) attached(true);
         icons.requestLayout();
         icons.postOnAnimation(this::sample);
@@ -216,6 +232,6 @@ final class CombinedStatusIcons implements View.OnAttachStateChangeListener {
   String status() {
     if (android.os.Looper.myLooper() == r.main.getLooper()) sample();
     return manager == null ? "unbound" : icons.getChildCount() + " mobile(last)=" + lastMobile
-        + " battery=" + (battery == null ? "percent" : "shade-compose");
+        + " battery=" + (battery == null ? "percent" : "shade-compose") + " signal=" + signal.report();
   }
 }

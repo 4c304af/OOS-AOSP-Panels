@@ -71,11 +71,13 @@ public class ScopeServiceConnectionTest {
     ShadowLooper.idleMainLooper();
     assertEquals(1, first.commits);
     assertEquals("Remote settings: SYNCED", app.publisher().diagnostic());
-    assertEquals(Map.of(CombinedQsSettings.SCREENSHOT, true, CombinedQsSettings.HIDE_MIND_SPACE, true,
-        CombinedQsSettings.SHOW_DELETE, false, CombinedQsSettings.QUERY, false,
-        CombinedQsSettings.HOME_BATTERY, false, CombinedQsSettings.BLUETOOTH_DETAILS, false,
-        CombinedQsSettings.PERMISSION_DIALOG, false, CombinedQsSettings.LAUNCHER_ICONS, false,
-        CombinedQsSettings.LAUNCHER_SHAPE, "SYSTEM", CombinedQsSettings.SYSTEM_ICON_MASK, false), first.values);
+    assertEquals(Map.ofEntries(
+        Map.entry(CombinedQsSettings.SCREENSHOT, true), Map.entry(CombinedQsSettings.HIDE_MIND_SPACE, true),
+        Map.entry(CombinedQsSettings.SHOW_DELETE, false), Map.entry(CombinedQsSettings.QUERY, false),
+        Map.entry(CombinedQsSettings.HOME_BATTERY, false), Map.entry(CombinedQsSettings.BLUETOOTH_DETAILS, false),
+        Map.entry(CombinedQsSettings.PERMISSION_DIALOG, false), Map.entry(CombinedQsSettings.LAUNCHER_ICONS, false),
+        Map.entry(CombinedQsSettings.LAUNCHER_SHAPE, "SYSTEM"), Map.entry(CombinedQsSettings.SYSTEM_ICON_MASK, false),
+        Map.entry(CombinedQsSettings.SHARE_SHEET, false)), first.values);
     assertTrue(CombinedQsSettings.setEnabled(app, CombinedQsSettings.SCREENSHOT, false));
     assertEquals(false, first.values.get(CombinedQsSettings.SCREENSHOT));
     assertEquals(2, first.commits);

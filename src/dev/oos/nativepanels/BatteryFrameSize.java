@@ -12,10 +12,8 @@ record BatteryFrameSize(float bodyWidth, float bodyHeight, float capWidth) {
     return new BatteryFrameSize(bodyWidth, bodyHeight, capWidth);
   }
 
-  // Keep the replacement inside the OOS glyph's rectangle at its original aspect ratio.
-  static float fitScale(float width, float height, float slotWidth, float slotHeight) {
-    if (width <= 0 || height <= 0 || slotWidth <= 0 || slotHeight <= 0) return 0f;
-    return .80f * Math.min(slotWidth / width, slotHeight / height);
+  static float scale(int signalHeight, int nativeHeight) {
+    return signalHeight > 0 && nativeHeight > 0 ? signalHeight / (float)nativeHeight : 1f;
   }
 
   // BatteryMeasurePolicy uses the same frame in both states. Only its trailing

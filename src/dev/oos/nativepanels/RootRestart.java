@@ -74,6 +74,12 @@ final class RootRestart {
     return run(process, authTimeoutMs, commandTimeoutMs, BLUETOOTH_SETTINGS_RESTART, allowed);
   }
 
+  static Result restartShareSheet(BooleanSupplier allowed) throws IOException {
+    if (!allowed.getAsBoolean()) return Result.FAILED;
+    return run(new ProcessBuilder("su").redirectErrorStream(true).start(), 60_000, 10_000,
+        singleHostCommand(ShareSheetHook.PACKAGE), allowed);
+  }
+
   static Result restartScreenshot(BooleanSupplier allowed) throws IOException {
     if (!allowed.getAsBoolean()) return Result.FAILED;
     return run(new ProcessBuilder("su").redirectErrorStream(true).start(), 60_000, 10_000,
