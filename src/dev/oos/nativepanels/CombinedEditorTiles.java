@@ -49,8 +49,7 @@ final class CombinedEditorTiles {
 
   CombinedEditorTiles(PanelRuntime runtime) { this.runtime = runtime; }
 
-  // load() creates a fresh model for both editor lists. Resolve the glyph with
-  // its own Context before the model reaches Compose, even with the shade detached.
+  // Both lists use load(). The profile's Context need not own the SystemUI drawables.
   void installRecorderArtwork() throws ReflectiveOperationException {
     String pkg = "com.android.systemui.qs.panels.ui.viewmodel.";
     Method load = runtime.type(pkg + "UnloadedEditTileViewModel").getMethod("load", Context.class);
@@ -60,10 +59,12 @@ final class CombinedEditorTiles {
           Object tile = chain.proceed();
           if (runtime.combinedQs.status != R.string.combined_selected || tile == null) return tile;
           try {
-            String result = artwork.apply(tile, (Context)chain.getArg(0));
-            if (RecordingTileIcon.CAMERA.equals(result)) oosPreviews++;
+            String result = artwork.apply(tile, runtime.systemUiContext((Context)chain.getArg(0)));
             if (RecordingTileIcon.DOT.equals(result)) nativePreviews++;
-            if (result != null) recorderArt = result;
+            else if (result != null) {
+              oosPreviews++;
+              recorderArt = result;
+            }
           } catch (ReflectiveOperationException | RuntimeException | LinkageError unavailable) {
             recorderArt = unavailable.getClass().getSimpleName();
           }
@@ -92,14 +93,13 @@ final class CombinedEditorTiles {
       String spec = (String)name.invoke(tileSpec.invoke(tile));
       String resource = CombinedTileClicks.recorderDrawable(spec);
       if (resource == null) return null;
-      Drawable glyph = RecordingTileIcon.load(context, resource);
-      if (glyph == null) return "missing-" + resource;
+      RecordingTileIcon.Art art = RecordingTileIcon.resolve(context, resource);
       Object original = icon.get(tile);
       Object label = original == null ? null : description.invoke(original);
       // Only replace the new preview's icon. The source data, service badge,
       // editor actions and live tile continue to belong to SystemUI.
-      icon.set(tile, loaded.newInstance(glyph, label));
-      return resource;
+      icon.set(tile, loaded.newInstance(art.drawable(), label));
+      return art.source();
     }
   }
 

@@ -10,13 +10,14 @@
 
 | Area | Features |
 | --- | --- |
-| Quick Settings and status bar | AOSP tiles and brightness slider, media cards, two columns in landscape, a clock with optional seconds, a separate Android screen recording tile and the AOSP battery icon |
+| Quick Settings and status bar | AOSP tiles and brightness slider, media cards, two columns in landscape, a clock with optional seconds, clock and date shortcuts to alarms and calendar, a separate Android screen recording tile and the AOSP battery icon |
 | OOS Quick Settings | Replace individual panels for Internet, Bluetooth, media output, Do Not Disturb, flashlight brightness, user switching and privacy |
-| Notifications | AOSP notification cards and long-press access to notification channels |
+| Notifications | AOSP notification cards and long-press access to notification channels. In Classic mode, AOSP Quick Settings enables the History, Clear all and Settings buttons at the bottom |
 | Lock screen | Group extra notification icons in a pill. Give the bottom notification pill a solid background that matches the theme |
 | Screenshots | AOSP preview with options to hide Mind Space and add a delete button |
 | Clipboard | AOSP preview and an option to hide clipboard access notices for App Services and Link to Windows |
 | System and home screen | Android permission dialogs, Bluetooth device details, keyboard picker and home screen icon shapes. Icon packs follow the system color palette and light or dark mode |
+| Module settings | Check feature status and back up or restore switches and the home screen icon shape under About |
 
 ## License
 

@@ -107,8 +107,8 @@ final class CombinedTileClicks {
         if (id == 0) return c.proceed();
         replacement = load.invoke(null, id, ctx);
       } else {
-        Drawable glyph = RecordingTileIcon.load(ctx, resource);
-        replacement = glyph == null ? null : drawableIcon.newInstance(glyph);
+        Drawable glyph = RecordingTileIcon.load(r.systemUiContext(ctx), resource);
+        replacement = drawableIcon.newInstance(glyph);
       }
       if (replacement == null) return c.proceed();
       Object forGrid = copy.invoke(original);

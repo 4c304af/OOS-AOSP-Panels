@@ -1,6 +1,7 @@
 package dev.oos.nativepanels;
 
 import android.content.Context;
+import android.content.pm.PackageManager;
 import android.content.res.Resources;
 import android.content.res.XmlResourceParser;
 import android.graphics.Rect;
@@ -18,32 +19,67 @@ final class RecordingTileIcon extends DrawableWrapper {
   // This variant has the same camera outline as full_record, with an opaque
   // fill even when the shade theme doesn't define couiColorLabelPrimary.
   static final String CAMERA = "status_bar_qs_screenrecord_disable";
+  static final String CAMERA_FALLBACK = "ic_videocam_outline";
+  record Art(Drawable drawable, String source) {}
   private final int viewportDp;
   private final float density;
 
   static Drawable load(Context context, String resource) {
+    return resolve(context, resource).drawable();
+  }
+
+  static Art resolve(Context context, String resource) {
+    if (CAMERA.equals(resource)) return camera(context);
+    return new Art(dot(context), DOT);
+  }
+
+  private static Art camera(Context context) {
+    // The edit list may be loaded using a user context with no SystemUI resources.
+    // Also try the APK file path when name lookup is unavailable or overlaid.
     Resources res = context.getResources();
-    int id = res.getIdentifier(resource, "drawable", Protocol.TARGET);
-    if (CAMERA.equals(resource)) {
-      // Use the OEM vector itself. A themed QS drawable can already have
-      // been replaced with the animated AOSP recorder before we receive it.
-      if (id != 0) {
-        try (XmlResourceParser xml = res.getXml(id)) {
-          Drawable camera = Drawable.createFromXml(res, xml, null);
-          if (!(camera instanceof Animatable)) return camera;
-        } catch (Resources.NotFoundException | IOException | XmlPullParserException unavailable) {
-          // Some builds supply a bitmap instead of the vector.
-        }
-      } else {
-        id = res.getIdentifier("status_bar_qs_screenrecord_full_record", "drawable", Protocol.TARGET);
+    Art found = camera(res, context.getTheme());
+    if (found != null) return found;
+    try {
+      Resources system = context.getPackageManager().getResourcesForApplication(Protocol.TARGET);
+      if (system != res) found = camera(system, context.getTheme());
+    } catch (PackageManager.NameNotFoundException | RuntimeException unavailable) {
+      // ROMs without the OEM vector still need a symbol distinct from native recording.
+    }
+    if (found != null) return found;
+    Resources module = ShelfIcon.resources(context);
+    int id = module.getIdentifier(CAMERA_FALLBACK, "drawable", BuildConfig.APPLICATION_ID);
+    return new Art(module.getDrawable(id, null), CAMERA_FALLBACK);
+  }
+
+  private static Art camera(Resources res, Resources.Theme theme) {
+    for (String name : new String[]{CAMERA, "status_bar_qs_screenrecord_full_record"}) {
+      Resources.Theme tint = CAMERA.equals(name) ? null : theme;
+      try (XmlResourceParser xml = res.getAssets().openXmlResourceParser("res/drawable/" + name + ".xml")) {
+        Drawable icon = Drawable.createFromXml(res, xml, tint);
+        if (!(icon instanceof Animatable)) return new Art(icon, name + "/apk");
+      } catch (IOException | XmlPullParserException | RuntimeException unavailable) {
+        // Compiled resources may have shortened file names.
+      }
+      int id = res.getIdentifier(name, "drawable", Protocol.TARGET);
+      if (id == 0) continue;
+      try (XmlResourceParser xml = res.getXml(id)) {
+        Drawable icon = Drawable.createFromXml(res, xml, tint);
+        if (!(icon instanceof Animatable)) return new Art(icon, name);
+      } catch (IOException | XmlPullParserException | RuntimeException unavailable) {
+        // Try the other static camera variant.
       }
     }
+    return null;
+  }
+
+  private static Drawable dot(Context context) {
+    Resources res = context.getResources();
+    int id = res.getIdentifier(DOT, "drawable", Protocol.TARGET);
     Drawable glyph = null;
     if (id != 0) {
       try { glyph = context.getDrawable(id); }
       catch (Resources.NotFoundException unavailable) { /* Use the fallback below. */ }
     }
-    if (!DOT.equals(resource)) return glyph instanceof Animatable ? null : glyph;
     float density = res.getDisplayMetrics().density;
     if (glyph != null && !(glyph instanceof Animatable))
       return new RecordingTileIcon(glyph, 36, density);

@@ -70,6 +70,33 @@ public class ScreenTest {
   }
 
   @Test
+  public void aboutShowsActiveAndPendingSettingsAndUsesTheSystemBackupPicker() throws Exception {
+    try (var host = new TestSystemUiReceiver()) {
+      host.enableCardHook();
+      host.preferences.edit().putBoolean("privacy", true).commit();
+      try (var controller = Robolectric.buildActivity(MainActivity.class).setup().visible()) {
+        MainActivity app = controller.get();
+        ShadowLooper.idleMainLooper();
+        View root = app.getWindow().getDecorView();
+        findText(root, app.getString(R.string.feature_status)).performClick();
+        AlertDialog status = (AlertDialog)ShadowDialog.getLatestDialog();
+        View list = status.getWindow().getDecorView();
+        assertNotNull(findText(list, app.getString(R.string.notification_footer)));
+        assertNotNull(findText(list, app.getString(R.string.state_active)));
+        assertNotNull(findText(list, app.getString(R.string.state_restart)));
+        status.dismiss();
+        findText(root, app.getString(R.string.settings_backup)).performClick();
+        AlertDialog backup = (AlertDialog)ShadowDialog.getLatestDialog();
+        backup.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
+        ShadowLooper.idleMainLooper();
+        var picker = org.robolectric.Shadows.shadowOf(app).getNextStartedActivityForResult().intent;
+        assertEquals(android.content.Intent.ACTION_CREATE_DOCUMENT, picker.getAction());
+        assertEquals("application/json", picker.getType());
+      }
+    }
+  }
+
+  @Test
   public void privacyPreviewAndReplacementAreIndependent() throws Exception {
     checkPreviewAndSwitch("privacy", R.string.privacy);
   }

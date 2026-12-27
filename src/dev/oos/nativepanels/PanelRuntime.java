@@ -19,6 +19,7 @@ final class PanelRuntime {
   final ClassLoader loader;
   final Handler main = new Handler(Looper.getMainLooper());
   final CombinedQs combinedQs;
+  final NotificationFooter notificationFooter = new NotificationFooter();
   final ClipboardPreviewStyle clipboard = new ClipboardPreviewStyle();
   final ClipboardSyncToasts clipboardToasts = new ClipboardSyncToasts();
   final LockscreenOverflow overflow = new LockscreenOverflow();
@@ -37,7 +38,7 @@ final class PanelRuntime {
   boolean channelsHook, flashlightHook, privacyHook;
   volatile Object graph;
   volatile boolean wifiHook, detailsHook, mediaHook, navigationHook, carrierHook, modesHook;
-  private Application app;
+  private volatile Application app;
   private SharedPreferences prefs;
   private ImeMenuStyle imeMenu;
   Object bluetoothModel;
@@ -63,6 +64,10 @@ final class PanelRuntime {
 
   Class<?> type(String name) throws ClassNotFoundException {
     return Class.forName(name, false, loader);
+  }
+
+  Context systemUiContext(Context fallback) {
+    return app != null ? app : fallback;
   }
 
   boolean enabled(String key) {
@@ -168,6 +173,8 @@ final class PanelRuntime {
           if (Protocol.LOCK_OVERFLOW.equals(feature)) overflow.refresh();
           note(R.string.hook_state, featureName(feature), enable);
         }
+      } else if (Protocol.RESTORE.equals(command)) {
+        code = restoreSettings(intent.getBundleExtra(Protocol.RESTORE));
       } else if ("test".equals(command)) {
         if (locked()) throw new IllegalStateException(text(R.string.unlock));
         if ("internet".equals(feature)) showInternet(null);
@@ -180,7 +187,9 @@ final class PanelRuntime {
         else throw new IllegalArgumentException(text(R.string.unknown_panel));
       } else if (!"status".equals(command)) throw new IllegalArgumentException(text(R.string.unknown_command));
     } catch (Throwable e) {
-      if ("ime".equals(feature)) note(R.string.ime_problem, e.toString());
+      if (Protocol.RESTORE.equals(command)) {
+        if (module != null) module.log(Log.WARN, "OOSNativePanels", "Cannot restore settings", e);
+      } else if ("ime".equals(feature)) note(R.string.ime_problem, e.toString());
       else if ("set".equals(command)) recordFailure(feature, e);
       else failure(feature, e);
       code = -1;
@@ -204,15 +213,47 @@ final class PanelRuntime {
       values.putBoolean(CombinedQsSettings.QUERY, panel == R.string.combined_selected);
     Boolean battery = homeBattery.startupEnabled();
     if (battery != null) values.putBoolean(CombinedQsSettings.HOME_BATTERY, battery);
+    Bundle effective = new Bundle();
     for (String key : Protocol.KEYS) {
       values.putBoolean(key, "ime".equals(key) ? "1".equals(imeValue) : saved(key));
       capabilities.putBoolean(key, "ime".equals(key) ? imeReadable : available(key));
+      effective.putBoolean(key, "ime".equals(key) ? "1".equals(imeValue) : enabled(key));
     }
+    effective.putString(Protocol.FOOTER, notificationFooter.state());
+    values.putBundle(Protocol.EFFECTIVE, effective);
     values.putBundle(Protocol.AVAILABLE, capabilities);
     final String readImeValue = imeValue;
     final boolean readIme = imeReadable;
     return RuntimeReply.withReport(code, values, () -> status() + "\n" + text(R.string.ime_status,
         readIme ? String.valueOf(readImeValue) : text(R.string.unreadable)));
+  }
+
+  private int restoreSettings(Bundle input) {
+    if (locked()) throw new IllegalStateException(text(R.string.unlock));
+    if (input == null || input.size() != Protocol.KEYS.length) throw new IllegalArgumentException();
+    for (String key : Protocol.KEYS)
+      if (!(input.get(key) instanceof Boolean)) throw new IllegalArgumentException(key);
+    boolean skipped = false;
+    SharedPreferences.Editor editor = prefs.edit();
+    for (String key : Protocol.KEYS) {
+      if ("ime".equals(key)) continue;
+      // These two preferences may become active after restoring the QS startup switch.
+      boolean needsGrid = Protocol.QS_CLOCK_SECONDS.equals(key) || "notification_cards".equals(key);
+      boolean on = input.getBoolean(key);
+      if (on && !needsGrid && !available(key) && !saved(key)) skipped = true;
+      else editor.putBoolean(key, on);
+    }
+    if (!editor.commit()) throw new IllegalStateException("Cannot save SystemUI preferences");
+    try {
+      if (imeMenu != null) imeMenu.setEnabled(input.getBoolean("ime"));
+      else skipped = true;
+    } catch (RuntimeException denied) {
+      skipped = true;
+      note(R.string.ime_problem, denied.toString());
+    }
+    combinedQs.layout.refreshClockFormat();
+    overflow.refresh();
+    return skipped ? Protocol.PARTIAL : 1;
   }
 
   private void refreshCommandResources(Application host, String locales) {
@@ -525,6 +566,7 @@ final class PanelRuntime {
         + clipboard.report() + "\n" + clipboardToasts.report() + "\n" + overflow.report() + capsuleColors.report() + "\n"
         + res.getString(R.string.combined_qs) + " · " + res.getString(combinedQs.status) + "\n"
         + "QS setting: " + combinedQs.settingSource + "\n"
+        + "Notification footer: " + notificationFooter.state() + "\n"
         + (combinedQs.status == R.string.combined_selected ? combinedQs.expansion.report()
             + combinedQs.layout.report() + "\n" + combinedQs.editor.report() + "\n" : "")
         + homeBattery.report() + "\n" + recordingUi.report() + "\n"

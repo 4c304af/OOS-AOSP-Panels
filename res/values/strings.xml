@@ -225,4 +225,24 @@
     <string name="screenshot_trash">Move screenshot to trash</string>
     <string name="screenshot_hide_mind_space">Hide Mind Space</string>
     <string name="screenshot_show_delete">Show delete button</string>
+    <string name="feature_status">Feature status</string>
+    <string name="notification_footer">AOSP notification footer</string>
+    <string name="state_active">Active</string>
+    <string name="state_via_qs">Active via QS</string>
+    <string name="state_setup">Setup needed</string>
+    <string name="state_restart">Restart needed</string>
+    <string name="state_unknown">Unconfirmed</string>
+    <string name="state_scoped">In scope</string>
+    <string name="settings_backup">Back up and restore</string>
+    <string name="backup_info">Back up module switches and the home screen icon shape. Notifications, logs, permissions and LSPosed scopes are excluded.</string>
+    <string name="backup_connect">Wait for System UI to connect and finish saving changes.</string>
+    <string name="export_settings">Back up</string>
+    <string name="import_settings">Restore</string>
+    <string name="restore_confirm">Replace current settings with this backup? You may need to add scopes or restart System UI afterward.</string>
+    <string name="backup_done">Settings backed up</string>
+    <string name="backup_failed">Couldn’t save the backup.</string>
+    <string name="backup_invalid">Can’t read this backup. Check the file and version.</string>
+    <string name="restore_done">Settings restored</string>
+    <string name="restore_partial">Some settings couldn’t be restored. Check Feature status.</string>
+    <string name="restore_failed">Couldn’t restore settings. Check the System UI connection.</string>
 </resources>

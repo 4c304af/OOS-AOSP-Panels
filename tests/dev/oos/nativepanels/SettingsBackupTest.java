@@ -1,0 +1,97 @@
+package dev.oos.nativepanels;
+
+import static org.junit.Assert.*;
+import android.content.Context;
+import android.content.Intent;
+import android.os.Bundle;
+import android.view.View;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.annotation.Config;
+
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = 35)
+public class SettingsBackupTest {
+  private final Context app = RuntimeEnvironment.getApplication();
+
+  private String document() throws Exception {
+    CombinedQsSettings.settings(app).edit().putBoolean(CombinedQsSettings.QUERY, true)
+        .putBoolean(CombinedQsSettings.HIDE_MIND_SPACE, true)
+        .putString(CombinedQsSettings.LAUNCHER_SHAPE, "CIRCLE")
+        .putString("diagnostics", "private test data").commit();
+    var values = new HashMap<String, Boolean>();
+    for (String key : Protocol.KEYS) values.put(key, "privacy".equals(key));
+    values.put("extra", true);
+    ByteArrayOutputStream output = new ByteArrayOutputStream();
+    SettingsBackup.write(SettingsBackup.capture(app, values), output);
+    return output.toString("UTF-8");
+  }
+
+  private static Bundle parse(String json) throws IOException {
+    return SettingsBackup.read(new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8)));
+  }
+
+  @Test public void exportsOnlyUserPreferencesAndRestoresBothStores() throws Exception {
+    String json = document();
+    assertFalse(json.contains("diagnostics"));
+    assertFalse(json.contains("extra"));
+    Bundle restored = parse(json);
+    assertEquals(Protocol.KEYS.length + SettingsPublisher.KEYS.size() + 1, restored.size());
+    assertTrue(restored.getBoolean("privacy"));
+    CombinedQsSettings.settings(app).edit().remove(CombinedQsSettings.QUERY)
+        .remove(CombinedQsSettings.LAUNCHER_SHAPE).commit();
+    assertTrue(SettingsBackup.saveLocal(app, restored));
+    assertEquals(LauncherIconShape.CIRCLE, LauncherIconShape.read(app));
+    assertTrue(CombinedQsSettings.enabled(app));
+    assertEquals("private test data", CombinedQsSettings.settings(app).getString("diagnostics", null));
+    try (var host = new TestSystemUiReceiver()) {
+      var ime = new ImeMenuStyle(app.getContentResolver(), host.preferences, app::getString);
+      Reflect.field(PanelRuntime.class, "imeMenu").set(host.runtime, ime);
+      Bundle copy = SettingsBackup.systemUi(restored);
+      assertEquals(Protocol.KEYS.length, copy.size());
+      assertFalse(copy.containsKey(CombinedQsSettings.QUERY));
+      RuntimeReply result = restore(host, copy);
+      assertEquals(1, result.code());
+      assertTrue(host.preferences.getBoolean("privacy", false));
+      assertTrue(result.values().getBundle(Protocol.EFFECTIVE).getBoolean("privacy"));
+      copy.putBoolean("media", true);
+      assertEquals(Protocol.PARTIAL, restore(host, copy).code());
+      assertFalse(host.preferences.getBoolean("media", false));
+      copy.putBoolean("privacy", false);
+      copy.putString("media", "true");
+      assertEquals(-1, restore(host, copy).code());
+      assertTrue(host.preferences.getBoolean("privacy", false));
+    }
+  }
+
+  private RuntimeReply restore(TestSystemUiReceiver host, Bundle copy) {
+    return host.runtime.handleCommand(new Intent().putExtra("command", Protocol.RESTORE)
+        .putExtra(Protocol.RESTORE, copy));
+  }
+
+  @Test public void rejectsInvalidBackupsBeforeOverwritingAnything() throws Exception {
+    String json = document();
+    for (String broken : new String[]{"{}", json + "{}", json.replace("CIRCLE", "TRIANGLE"),
+        json.replace("-v1", "-v9"), json.replace("privacy", "unrecognized"),
+        json.replace("true", "\"true\""), json.replace("{", "{\"privacy\":false,"),
+        json.replace("{", "{\"format\":\"shirasagi-settings-v1\","), " ".repeat(65536) + json})
+      assertThrows(IOException.class, () -> parse(broken));
+    assertTrue(CombinedQsSettings.enabled(app));
+  }
+
+  @Test public void footerRequiresCombinedQsAndACompleteNativeLayout() {
+    View history = new View(app), clear = new View(app), settings = new View(app);
+    assertTrue(NotificationFooter.useNative(true, false, history, clear, settings));
+    assertFalse(NotificationFooter.useNative(false, false, history, clear, settings));
+    assertFalse(NotificationFooter.useNative(true, true, history, clear, settings));
+    assertFalse(NotificationFooter.useNative(true, null, history, clear, settings));
+    assertFalse(NotificationFooter.useNative(true, false, null, clear, settings));
+    assertFalse(NotificationFooter.useNative(true, false, history, null, settings));
+    assertFalse(NotificationFooter.useNative(true, false, history, clear, null));
+  }
+}

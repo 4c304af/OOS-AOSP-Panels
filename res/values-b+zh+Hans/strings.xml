@@ -222,4 +222,24 @@
     <string name="screenshot_trash">将截屏移至回收站</string>
     <string name="screenshot_hide_mind_space">隐藏 Mind Space</string>
     <string name="screenshot_show_delete">显示删除按钮</string>
+    <string name="feature_status">功能生效状态</string>
+    <string name="notification_footer">AOSP 通知栏底部按钮</string>
+    <string name="state_active">已生效</string>
+    <string name="state_via_qs">随快捷设置启用</string>
+    <string name="state_setup">待设置</string>
+    <string name="state_restart">待重启</string>
+    <string name="state_unknown">未确认</string>
+    <string name="state_scoped">已加入作用域</string>
+    <string name="settings_backup">备份与恢复设置</string>
+    <string name="backup_info">备份模块开关和桌面图标形状。通知内容、诊断记录、权限和 LSPosed 作用域不会写入文件。</string>
+    <string name="backup_connect">请等系统界面连接并保存设置后重试。</string>
+    <string name="export_settings">备份</string>
+    <string name="import_settings">恢复</string>
+    <string name="restore_confirm">要用这份备份覆盖当前设置吗？恢复后可能需要重新添加作用域或重启系统界面。</string>
+    <string name="backup_done">已备份设置</string>
+    <string name="backup_failed">无法保存备份。</string>
+    <string name="backup_invalid">无法读取备份。请检查文件和版本。</string>
+    <string name="restore_done">已恢复设置</string>
+    <string name="restore_partial">部分设置无法恢复，请查看「功能生效状态」。</string>
+    <string name="restore_failed">无法恢复设置，请检查系统界面连接。</string>
 </resources>

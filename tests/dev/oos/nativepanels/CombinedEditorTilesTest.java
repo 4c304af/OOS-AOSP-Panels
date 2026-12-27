@@ -80,8 +80,12 @@ public class CombinedEditorTilesTest {
     assertNull(artwork.apply(unrelated, editor));
     assertSame(original, unrelated.getIcon());
     Preview missing = new Preview("screenrecord", original);
-    assertEquals("missing-" + RecordingTileIcon.CAMERA, artwork.apply(missing, app));
-    assertSame(original, missing.getIcon());
+    assertEquals(RecordingTileIcon.CAMERA_FALLBACK, artwork.apply(missing, app));
+    assertNotSame(original, missing.getIcon());
+    assertTrue(((Icon.Loaded)missing.getIcon()).drawable instanceof android.graphics.drawable.VectorDrawable);
+    Preview nativeTile = new Preview("custom(dev.oos.nativepanels/.NativeRecordingTile)", original);
+    assertEquals(RecordingTileIcon.DOT, artwork.apply(nativeTile, app));
+    assertTrue(((Icon.Loaded)nativeTile.getIcon()).drawable instanceof RecordingTileIcon);
   }
 
   @Test public void availableLegacyTilesReceiveNativeNamesAndIconsWithoutAStaticConfig() throws Exception {

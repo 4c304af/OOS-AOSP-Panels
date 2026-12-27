@@ -13,7 +13,7 @@ final class SettingsPublisher implements XposedServiceHelper.OnServiceListener,
     SharedPreferences.OnSharedPreferenceChangeListener {
   private static final String TAG = "OOSNativePanels";
   // Only these booleans belong in the group visible to scoped processes.
-  private static final List<String> KEYS = List.of(
+  static final List<String> KEYS = List.of(
       CombinedQsSettings.QUERY, CombinedQsSettings.HOME_BATTERY,
       CombinedQsSettings.PERMISSION_DIALOG, CombinedQsSettings.BLUETOOTH_DETAILS,
       CombinedQsSettings.LAUNCHER_ICONS, CombinedQsSettings.SCREENSHOT,

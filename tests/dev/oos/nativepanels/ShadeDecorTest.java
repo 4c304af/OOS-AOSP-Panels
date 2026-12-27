@@ -449,6 +449,9 @@ public class ShadeDecorTest {
 
   public static final class ClockGraph {
     int launches;
+    Intent calendar;
+    final ClockGraph activityStarter = this;
+    public void postStartActivityDismissingKeyguard(Intent intent, int delay) { calendar = intent; }
     final ClockGraph clockInteractorProvider = this;
     public ClockGraph get() { return this; }
     public void launchClockActivity() { launches++; }
@@ -475,13 +478,18 @@ public class ShadeDecorTest {
       decor.positionHeader(Float.NaN, 0f);
       assertTrue(active.isClickable() && active.isFocusable());
       assertEquals("android.widget.Button", active.getAccessibilityClassName());
-      assertFalse(date.isClickable());
+      assertEquals(date.getAlpha() > 0f, date.isClickable());
       int[] xy = new int[2];
       active.getLocationInWindow(xy);
       assertTrue(decor.hitClock(xy[0] + 1, xy[1] + 1));
       assertFalse(decor.hitClock(899, xy[1] + 1));
       int before = graph.launches;
+      graph.calendar = null;
       date.performClick();
+      if (date.getAlpha() > 0f) {
+        assertNotNull(graph.calendar);
+        assertTrue(graph.calendar.getSelector().hasCategory(Intent.CATEGORY_APP_CALENDAR));
+      } else assertNull(graph.calendar);
       assertEquals(before, graph.launches);
       int[] origin = new int[2];
       host.getLocationInWindow(origin);
@@ -498,6 +506,8 @@ public class ShadeDecorTest {
     assertEquals(1, ((ClockGraph)runtime.graph).launches);
     decor.setOpen(false, false);
     active.performClick();
+    date.performClick();
+    assertNull(((ClockGraph)runtime.graph).calendar);
     assertEquals(1, ((ClockGraph)runtime.graph).launches);
     runtime.graph = null;
     decor.positionHeader(1f, 0f);

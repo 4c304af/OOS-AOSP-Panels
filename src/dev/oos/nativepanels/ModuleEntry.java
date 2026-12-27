@@ -65,6 +65,7 @@ public final class ModuleEntry extends XposedModule {
     installPart("notification-handle", () -> NotificationStackScrim.installHandle(runtime));
     installPart("notification-row-inset", () -> NotificationStackScrim.installRowInset(runtime));
     installPart("combined-qs", () -> runtime.combinedQs.install());
+    installPart("notification-footer", () -> runtime.notificationFooter.install(runtime));
     installPart("combined-tile-clicks", () -> CombinedTileClicks.install(runtime));
     installPart("recorder-panel-motion", () -> new RecorderPanelMotion().install(runtime));
     installPart("recorder-tile-dialog", () -> new RecorderTileDialog(runtime).install());

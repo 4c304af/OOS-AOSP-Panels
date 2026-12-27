@@ -222,4 +222,24 @@
     <string name="screenshot_trash">將截圖移到垃圾桶</string>
     <string name="screenshot_hide_mind_space">隱藏 Mind Space</string>
     <string name="screenshot_show_delete">顯示刪除按鈕</string>
+    <string name="feature_status">功能生效狀態</string>
+    <string name="notification_footer">AOSP 通知欄底部按鈕</string>
+    <string name="state_active">已生效</string>
+    <string name="state_via_qs">隨快速設定啟用</string>
+    <string name="state_setup">待設定</string>
+    <string name="state_restart">待重啟</string>
+    <string name="state_unknown">未確認</string>
+    <string name="state_scoped">已加入作用域</string>
+    <string name="settings_backup">備份與還原設定</string>
+    <string name="backup_info">備份模組開關與桌面圖示形狀。通知內容、診斷記錄、權限和 LSPosed 作用域不會寫入檔案。</string>
+    <string name="backup_connect">請等系統介面連線並儲存設定後再試。</string>
+    <string name="export_settings">備份</string>
+    <string name="import_settings">還原</string>
+    <string name="restore_confirm">要用這份備份覆蓋目前的設定嗎？還原後可能需要重新加入作用域或重啟系統介面。</string>
+    <string name="backup_done">已備份設定</string>
+    <string name="backup_failed">無法儲存備份。</string>
+    <string name="backup_invalid">無法讀取備份。請確認檔案和版本。</string>
+    <string name="restore_done">已還原設定</string>
+    <string name="restore_partial">部分設定無法還原，請查看「功能生效狀態」。</string>
+    <string name="restore_failed">無法還原設定，請檢查系統介面連線。</string>
 </resources>

@@ -12,6 +12,7 @@ import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.text.LineBreakConfig;
+import android.net.Uri;
 import android.os.*;
 import android.text.Layout;
 import android.text.SpannableString;
@@ -40,6 +41,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.materialswitch.MaterialSwitch;
 import com.google.android.material.snackbar.Snackbar;
 import com.google.android.material.textview.MaterialTextView;
+import java.io.IOException;
 import java.util.*;
 
 public final class MainActivity extends AppCompatActivity {
@@ -57,6 +59,14 @@ public final class MainActivity extends AppCompatActivity {
   }
   private final List<SettingRow> settings = new ArrayList<>();
   private final Map<String, Boolean> values = new LinkedHashMap<>();
+  private final Map<String, Integer> featureNames = new LinkedHashMap<>();
+  private Bundle liveState = Bundle.EMPTY;
+  private Bundle pendingExport;
+  private boolean restoring;
+  private final ActivityResultLauncher<String> createBackup = registerForActivityResult(
+      new ActivityResultContracts.CreateDocument("application/json"), this::exportSettings);
+  private final ActivityResultLauncher<String[]> openBackup = registerForActivityResult(
+      new ActivityResultContracts.OpenDocument(), this::importSettings);
   private MaterialTextView stateTitle, stateDetail, reportView;
   private ScrollView scroll;
   private final ActivityResultLauncher<String> testNotificationPermission = registerForActivityResult(
@@ -97,6 +107,7 @@ public final class MainActivity extends AppCompatActivity {
   public void onCreate(Bundle state) {
     DynamicColors.applyToActivityIfAvailable(this);
     super.onCreate(state);
+    if (state != null) pendingExport = state.getBundle("pendingExport");
     setTitle(R.string.launcher_name);
     // Until the host reports its startup values, track changes made here even while offline.
     appliedQs = state == null ? CombinedQsSettings.enabled(this) : state.getBoolean(CombinedQsSettings.QUERY);
@@ -136,6 +147,7 @@ public final class MainActivity extends AppCompatActivity {
     super.onSaveInstanceState(out);
     out.putBoolean(CombinedQsSettings.QUERY, appliedQs);
     out.putBoolean(CombinedQsSettings.HOME_BATTERY, appliedBattery);
+    if (pendingExport != null) out.putBundle("pendingExport", pendingExport);
   }
 
   @Override
@@ -335,6 +347,7 @@ public final class MainActivity extends AppCompatActivity {
     page.addView(stateCard);
     LinearLayout quick = section(page, R.string.section_quick);
     feature(quick, "combined_qs", R.string.combined_qs, R.string.combined_desc, R.drawable.ic_combined_qs);
+    featureNames.put(Protocol.FOOTER, R.string.notification_footer);
     feature(quick, Protocol.QS_CLOCK_SECONDS, R.string.qs_clock_seconds, 0, R.drawable.ic_clock);
     feature(quick, CombinedQsSettings.HOME_BATTERY, R.string.home_battery, R.string.home_battery_desc,
         R.drawable.ic_battery);
@@ -381,8 +394,11 @@ public final class MainActivity extends AppCompatActivity {
     feature(system, "ime", R.string.ime, R.string.ime_desc, R.drawable.ic_keyboard);
     feature(system, CombinedQsSettings.LAUNCHER_ICONS, R.string.launcher_icons,
         R.string.launcher_icons_desc, R.drawable.ic_refresh);
+    featureNames.put(CombinedQsSettings.LAUNCHER_SHAPE, R.string.launcher_shape);
 
     LinearLayout about = section(page, R.string.section_about);
+    aboutAction(about, R.string.feature_status, R.drawable.ic_diagnostics, v -> showFeatureStatus());
+    aboutAction(about, R.string.settings_backup, R.drawable.ic_copy, v -> showBackup());
     aboutAction(about, R.string.check_updates, R.drawable.ic_refresh, v -> {
       updates.promptHandled = true;
       updates.start();
@@ -467,6 +483,7 @@ public final class MainActivity extends AppCompatActivity {
   }
 
   private void feature(LinearLayout list, String key, int titleId, int description, int iconRes) {
+    featureNames.put("combined_qs".equals(key) ? CombinedQsSettings.QUERY : key, titleId);
     boolean preview = Protocol.oosPanel(key) || "ime".equals(key);
     boolean dependent = CombinedQsSettings.screenshotOption(key) || Protocol.QS_CLOCK_SECONDS.equals(key);
     boolean compact = dependent || Protocol.CLIPBOARD_TOAST.equals(key) || Protocol.LOCK_CAPSULE_COLORS.equals(key);
@@ -677,6 +694,10 @@ public final class MainActivity extends AppCompatActivity {
 
   private void changeSetting(String key, boolean checked) {
     if (updating) return;
+    if (restoring) {
+      updateState();
+      return;
+    }
     if (Protocol.isFeature(key)) {
       request("set", key, checked);
       return;
@@ -839,6 +860,145 @@ public final class MainActivity extends AppCompatActivity {
       }
     });
     animator.start();
+  }
+
+  private void showFeatureStatus() {
+    ScrollView view = new ScrollView(this);
+    LinearLayout list = column();
+    list.setPadding(dp(24), dp(12), dp(24), dp(12));
+    view.addView(list);
+    featureNames.forEach((key, title) -> {
+      LinearLayout line = row();
+      line.setPadding(0, dp(9), 0, dp(9));
+      MaterialTextView name = label(getString(title), 15, false);
+      wrapText(name);
+      line.addView(name, new LinearLayout.LayoutParams(0, -2, 3));
+      int status = featureStatus(key);
+      MaterialTextView value = label(getString(status), 14, true);
+      wrapText(value);
+      value.setPaddingRelative(dp(10), 0, 0, 0);
+      value.setGravity(Gravity.END);
+      value.setTextColor(color(status == R.string.state_active || status == R.string.state_via_qs
+          ? androidx.appcompat.R.attr.colorPrimary : com.google.android.material.R.attr.colorOnSurfaceVariant));
+      line.addView(value, new LinearLayout.LayoutParams(0, -2, 2));
+      list.addView(line);
+    });
+    new MaterialAlertDialogBuilder(this).setTitle(R.string.feature_status).setView(view)
+        .setPositiveButton(R.string.close, null).show();
+  }
+
+  private int featureStatus(String key) {
+    if (Protocol.isFeature(key) || Protocol.FOOTER.equals(key)
+        || CombinedQsSettings.QUERY.equals(key) || CombinedQsSettings.HOME_BATTERY.equals(key)) {
+      if (!connected) return revisionChanged ? R.string.state_restart : R.string.offline;
+      if (pendingSettings.contains(key) || restoring) return R.string.state_unknown;
+      if (CombinedQsSettings.QUERY.equals(key) || CombinedQsSettings.HOME_BATTERY.equals(key)) {
+        if (!liveState.containsKey(key)) return R.string.state_unknown;
+        boolean active = liveState.getBoolean(key);
+        if (active != CombinedQsSettings.enabled(this, key)) return R.string.state_restart;
+        return active ? R.string.state_active : R.string.disabled_label;
+      }
+      Bundle effective = liveState.getBundle(Protocol.EFFECTIVE);
+      if (effective == null || !effective.containsKey(key)) return R.string.state_unknown;
+      if (Protocol.FOOTER.equals(key)) return switch (effective.getString(key, "")) {
+        case "native" -> R.string.state_active;
+        case "oos" -> R.string.disabled_label;
+        case "waiting" -> R.string.state_unknown;
+        default -> R.string.unreadable;
+      };
+      boolean saved = liveState.getBoolean(key);
+      boolean active = effective.getBoolean(key);
+      if (!active && !saved && !"ime".equals(key)) return R.string.disabled_label;
+      if (!availableFeatures.getBoolean(key) || (saved && !active)) return R.string.unreadable;
+      if (active && !saved) return R.string.state_via_qs;
+      return active ? R.string.state_active : R.string.disabled_label;
+    }
+    boolean enabled = CombinedQsSettings.LAUNCHER_SHAPE.equals(key)
+        ? LauncherIconShape.read(this) != LauncherIconShape.SYSTEM : CombinedQsSettings.enabled(this, key);
+    if (!enabled || (CombinedQsSettings.screenshotOption(key)
+        && !CombinedQsSettings.enabled(this, CombinedQsSettings.SCREENSHOT))) return R.string.disabled_label;
+    OptionalSettingsScope.State scope = switch (key) {
+      case CombinedQsSettings.PERMISSION_DIALOG -> permissionScope.state();
+      case CombinedQsSettings.BLUETOOTH_DETAILS -> bluetoothDetailsScope.state();
+      case CombinedQsSettings.LAUNCHER_ICONS, CombinedQsSettings.LAUNCHER_SHAPE -> launcherScope.state();
+      default -> screenshotScope.state();
+    };
+    return switch (scope) {
+      case READY, ADDED -> R.string.state_scoped;
+      case ROOT_DENIED, ROOT_TIMEOUT, ROOT_FAILED -> R.string.state_restart;
+      case MISSING, FAILED -> R.string.state_setup;
+      default -> R.string.state_unknown;
+    };
+  }
+
+  private void notice(int message) {
+    if (!isFinishing() && !isDestroyed()) Snackbar.make(scroll, message, Snackbar.LENGTH_LONG).show();
+  }
+
+  private boolean backupReady() {
+    if (connected && pendingSettings.isEmpty() && !restoring && !restarting) return true;
+    notice(R.string.backup_connect);
+    return false;
+  }
+
+  private void showBackup() {
+    if (!backupReady()) return;
+    new MaterialAlertDialogBuilder(this).setTitle(R.string.settings_backup)
+        .setMessage(R.string.backup_info)
+        .setPositiveButton(R.string.export_settings, (dialog, which) -> {
+          if (!backupReady()) return;
+          pendingExport = SettingsBackup.capture(this, values);
+          try { createBackup.launch("shirasagi-settings.json"); }
+          catch (ActivityNotFoundException unavailable) {
+            pendingExport = null;
+            notice(R.string.backup_failed);
+          }
+        }).setNegativeButton(R.string.import_settings, (dialog, which) -> {
+          try { openBackup.launch(new String[]{"application/json", "text/plain", "application/octet-stream"}); }
+          catch (ActivityNotFoundException unavailable) { notice(R.string.restore_failed); }
+        }).setNeutralButton(R.string.cancel, null).show();
+  }
+
+  private void exportSettings(Uri uri) {
+    Bundle copy = pendingExport;
+    pendingExport = null;
+    if (uri == null) return;
+    new Thread(() -> {
+      try {
+        if (copy == null || !ContentResolver.SCHEME_CONTENT.equals(uri.getScheme())) throw new IOException();
+        try (var out = getContentResolver().openOutputStream(uri, "wt")) {
+          if (out == null) throw new IOException();
+          SettingsBackup.write(copy, out);
+        }
+        handler.post(() -> notice(R.string.backup_done));
+      } catch (IOException | RuntimeException error) {
+        handler.post(() -> notice(R.string.backup_failed));
+      }
+    }, "settings-export").start();
+  }
+
+  private void importSettings(Uri uri) {
+    if (uri == null) return;
+    new Thread(() -> {
+      try {
+        if (!ContentResolver.SCHEME_CONTENT.equals(uri.getScheme())) throw new IOException();
+        Bundle copy;
+        try (var in = getContentResolver().openInputStream(uri)) {
+          if (in == null) throw new IOException();
+          copy = SettingsBackup.read(in);
+        }
+        handler.post(() -> {
+          if (isFinishing() || isDestroyed()) return;
+          new MaterialAlertDialogBuilder(this).setTitle(R.string.import_settings)
+              .setMessage(R.string.restore_confirm)
+              .setPositiveButton(R.string.import_settings, (dialog, which) -> {
+                if (backupReady()) request(Protocol.RESTORE, null, false, copy);
+              }).setNegativeButton(R.string.cancel, null).show();
+        });
+      } catch (IOException | RuntimeException error) {
+        handler.post(() -> notice(R.string.backup_invalid));
+      }
+    }, "settings-import").start();
   }
 
   private void showDiagnostics() {
@@ -1007,6 +1167,10 @@ public final class MainActivity extends AppCompatActivity {
   }
 
   private void request(String command, String feature, boolean enabled) {
+    request(command, feature, enabled, null);
+  }
+
+  private void request(String command, String feature, boolean enabled, Bundle restore) {
     if (!"status".equals(command) && !connected) {
       updateState();
       showSetup();
@@ -1028,15 +1192,28 @@ public final class MainActivity extends AppCompatActivity {
             .putExtra("enabled", enabled)
             .addFlags(Intent.FLAG_RECEIVER_FOREGROUND);
     if ("status".equals(command)) SystemUiStartupSettings.include(this, intent);
+    if (restore != null) {
+      restoring = true;
+      intent.putExtra(Protocol.RESTORE, SettingsBackup.systemUi(restore));
+    }
     sendOrderedBroadcast(
         intent,
         null,
         new BroadcastReceiver() {
           @Override
           public void onReceive(Context context, Intent ignored) {
+            Bundle state = getResultExtras(false);
+            int result = getResultCode();
+            if (restore != null) {
+              restoring = false;
+              if (result > 0 && Protocol.hasLiveState(state)) {
+                try {
+                  if (!SettingsBackup.saveLocal(getApplicationContext(), restore)) result = Protocol.PARTIAL;
+                } catch (RuntimeException failure) { result = Protocol.PARTIAL; }
+              } else result = -1;
+            }
             if (isFinishing() || isDestroyed()) return;
             if ("set".equals(command)) pendingSettings.remove(feature);
-            Bundle state = getResultExtras(false);
             connected = getResultCode() != 0 && acceptSystemUiState(state);
             if (connected || "status".equals(command)) updateHostRevision();
             if (!connected) {
@@ -1048,7 +1225,18 @@ public final class MainActivity extends AppCompatActivity {
               DiagnosticSnapshot.remember(context, report);
             } else report = offlineReport();
             updateState();
-            if (!connected && !"status".equals(command)) showSetup();
+            if (restore != null) {
+              if (result > 0) {
+                permissionScope.refresh();
+                bluetoothDetailsScope.refresh();
+                launcherScope.refresh();
+                screenshotScope.refresh();
+                showHome();
+                request("status", null, false);
+              }
+              notice(result < 0 ? R.string.restore_failed : result == Protocol.PARTIAL
+                  ? R.string.restore_partial : R.string.restore_done);
+            } else if (!connected && !"status".equals(command)) showSetup();
             else if (getResultCode() == Protocol.UNAVAILABLE)
               Snackbar.make(scroll, R.string.feature_unavailable, Snackbar.LENGTH_LONG).show();
             else if (getResultCode() < 0 && !"status".equals(command))
@@ -1076,6 +1264,7 @@ public final class MainActivity extends AppCompatActivity {
 
   private boolean acceptSystemUiState(Bundle state) {
     if (!Protocol.hasLiveState(state)) return false;
+    liveState = state;
     ready = state.getBoolean("ready");
     appliedQs = state.getBoolean(CombinedQsSettings.QUERY, appliedQs);
     appliedBattery = state.getBoolean(CombinedQsSettings.HOME_BATTERY, appliedBattery);

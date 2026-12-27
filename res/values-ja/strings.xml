@@ -223,4 +223,24 @@
     <string name="screenshot_trash">スクリーンショットをゴミ箱に移動</string>
     <string name="screenshot_hide_mind_space">Mind Space を非表示</string>
     <string name="screenshot_show_delete">削除ボタンを表示</string>
+    <string name="feature_status">機能の適用状況</string>
+    <string name="notification_footer">AOSP 通知パネル下部のボタン</string>
+    <string name="state_active">適用済み</string>
+    <string name="state_via_qs">クイック設定と連動</string>
+    <string name="state_setup">要設定</string>
+    <string name="state_restart">要再起動</string>
+    <string name="state_unknown">未確認</string>
+    <string name="state_scoped">スコープに追加済み</string>
+    <string name="settings_backup">設定のバックアップと復元</string>
+    <string name="backup_info">モジュールのスイッチとホーム画面のアイコンの形を保存します。通知の内容、診断ログ、権限、LSPosed のスコープは含まれません。</string>
+    <string name="backup_connect">システム UI に接続し、設定の保存が完了してからお試しください。</string>
+    <string name="export_settings">バックアップ</string>
+    <string name="import_settings">復元</string>
+    <string name="restore_confirm">現在の設定をこのバックアップで上書きしますか？復元後にスコープの追加やシステム UI の再起動が必要になる場合があります。</string>
+    <string name="backup_done">設定をバックアップしました</string>
+    <string name="backup_failed">バックアップを保存できませんでした。</string>
+    <string name="backup_invalid">バックアップを読み込めません。ファイルとバージョンをご確認ください。</string>
+    <string name="restore_done">設定を復元しました</string>
+    <string name="restore_partial">一部の設定を復元できませんでした。「機能の適用状況」をご確認ください。</string>
+    <string name="restore_failed">設定を復元できませんでした。システム UI との接続をご確認ください。</string>
 </resources>

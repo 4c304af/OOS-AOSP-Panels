@@ -19,6 +19,10 @@ final class Protocol {
 
   static final String REVISION = "systemUiRevision";
   static final String AVAILABLE = "availableFeatures";
+  static final String EFFECTIVE = "effectiveFeatures";
+  static final String FOOTER = "notification_footer";
+  static final String RESTORE = "restoreSettings";
+  static final int PARTIAL = 2;
   static final int UNAVAILABLE = -2;
 
   static boolean hasLiveState(Bundle state) {

@@ -17,10 +17,12 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.UserManager;
 import android.provider.Settings;
+import android.provider.CalendarContract;
 import android.text.TextUtils;
 import android.text.format.DateFormat;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewTreeObserver;
 import android.view.WindowInsets;
@@ -156,14 +158,14 @@ final class ShadeDecor implements View.OnAttachStateChangeListener, ViewTreeObse
     details = new LinearLayout(context);
     details.setGravity(Gravity.CENTER_VERTICAL);
     details.setClipChildren(false);
-    clock = headerClock(context);
+    clock = headerClock(context, false);
     int scaleId = id("qqs_expand_clock_scale", "dimen");
     if (scaleId != 0) {
       TypedValue scale = new TypedValue();
       context.getResources().getValue(scaleId, scale, true);
       if (scale.type == TypedValue.TYPE_FLOAT && scale.getFloat() >= 1f) clockScale = scale.getFloat();
     }
-    date = new TextClock(context);
+    date = headerClock(context, true);
     battery = new TextView(context);
     battery.setTextSize(14);
     for (TextView text : new TextView[]{clock, date, battery}) {
@@ -415,6 +417,7 @@ final class ShadeDecor implements View.OnAttachStateChangeListener, ViewTreeObse
     // As in AOSP the two date positions fade separately. Move between them
     // only while the date is invisible, leaving the live icon group in place.
     date.setAlpha(p < .14f ? 1f - p / .14f : Math.max(0f, (p - .58f) / .42f));
+    clockTarget(date, open && opacity > 0f && date.getAlpha() > 0f && !preview.visible());
     date.setTranslationX(p < .58f ? 0f : (rtl ? 1 : -1) * (clock.getWidth() + dp(10)));
   }
 
@@ -485,8 +488,14 @@ final class ShadeDecor implements View.OnAttachStateChangeListener, ViewTreeObse
     } catch (Throwable e) { layout.warn(e); }
   }
 
-  private static TextClock headerClock(Context context) {
+  private static TextClock headerClock(Context context, boolean date) {
     TextClock clock = new TextClock(context) {
+      @Override public boolean dispatchTouchEvent(MotionEvent event) {
+        if (date && event.getActionMasked() == MotionEvent.ACTION_DOWN
+            && !overDateText(this, event.getX())) return false;
+        return super.dispatchTouchEvent(event);
+      }
+
       @Override public CharSequence getAccessibilityClassName() {
         return isClickable() ? android.widget.Button.class.getName() : super.getAccessibilityClassName();
       }
@@ -497,7 +506,7 @@ final class ShadeDecor implements View.OnAttachStateChangeListener, ViewTreeObse
 
   private void bindClockAction() {
     clockGraph = runtime.graph;
-    View.OnClickListener action = null;
+    View.OnClickListener action = null, calendar = null;
     if (clockGraph != null) {
       try {
         Object interactor = runtime.provider("clockInteractorProvider");
@@ -507,9 +516,27 @@ final class ShadeDecor implements View.OnAttachStateChangeListener, ViewTreeObse
           try { Reflect.invoke(launch, interactor); }
           catch (Throwable failure) { layout.warn(failure); }
         };
-      } catch (Throwable failure) { layout.warn(failure); }
+        // The clock interactor already has the current SystemUI ActivityStarter.
+        // Let it dismiss keyguard and the shade for the calendar as well.
+        var field = Reflect.optionalField(interactor.getClass(), "activityStarter");
+        if (field != null) {
+          Object starter = field.get(interactor);
+          var start = field.getType().getMethod("postStartActivityDismissingKeyguard", Intent.class, int.class);
+          if (starter != null) calendar = source -> {
+            if (!open || disposed || !source.isShown() || !source.isClickable() || preview.visible()) return;
+            try {
+              Intent intent = new Intent(Intent.ACTION_VIEW, CalendarContract.CONTENT_URI.buildUpon()
+                  .appendPath("time").appendPath(Long.toString(System.currentTimeMillis())).build());
+              if (intent.resolveActivity(context.getPackageManager()) == null)
+                intent = Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALENDAR);
+              Reflect.invoke(start, starter, intent, 0);
+            } catch (Throwable failure) { if (layout != null) layout.warn(failure); }
+          };
+        }
+      } catch (Throwable failure) { if (layout != null) layout.warn(failure); }
     }
     clock.setOnClickListener(action);
+    date.setOnClickListener(calendar);
   }
 
   private static void clockTarget(TextClock view, boolean active) {
@@ -522,6 +549,23 @@ final class ShadeDecor implements View.OnAttachStateChangeListener, ViewTreeObse
     if (!open || !clock.isClickable() || !clock.isShown() || !clock.getGlobalVisibleRect(clockBounds)) return false;
     clock.getRootView().getLocationInWindow(location);
     return clockBounds.contains((int)Math.floor(x - location[0]), (int)Math.floor(y - location[1]));
+  }
+
+  // The date view uses the remaining width of the status row for ellipsizing.
+  // Keep the blank space between the glyphs and status icons available for swipes.
+  private static boolean overDateText(TextClock view, float x) {
+    android.text.Layout text = view.getLayout();
+    if (text == null || text.getLineCount() == 0) return false;
+    float local = x - view.getTotalPaddingLeft() + view.getScrollX();
+    return local >= text.getLineLeft(0) && local < text.getLineRight(0);
+  }
+
+  boolean hitDate(float x, float y) {
+    if (!open || !date.isClickable() || !date.isShown() || !date.getGlobalVisibleRect(clockBounds)) return false;
+    date.getRootView().getLocationInWindow(location);
+    if (!clockBounds.contains((int)Math.floor(x - location[0]), (int)Math.floor(y - location[1]))) return false;
+    date.getLocationInWindow(location);
+    return overDateText(date, x - location[0]);
   }
 
   boolean hitControl(float x, float y) {

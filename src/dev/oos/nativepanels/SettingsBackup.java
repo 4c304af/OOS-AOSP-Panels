@@ -1,0 +1,86 @@
+package dev.oos.nativepanels;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.os.Bundle;
+import android.util.JsonReader;
+import android.util.JsonToken;
+import android.util.JsonWriter;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.util.Map;
+
+/** Only module choices cross the document boundary. Keep host diagnostics and grants private. */
+final class SettingsBackup {
+  private static final String FORMAT = "shirasagi-settings-v1";
+  private static final String SHAPE = CombinedQsSettings.LAUNCHER_SHAPE;
+  private static final int LIMIT = 65536;
+
+  static Bundle capture(Context context, Map<String, Boolean> values) {
+    Bundle copy = new Bundle();
+    for (String key : SettingsPublisher.KEYS)
+      copy.putBoolean(key, CombinedQsSettings.enabled(context, key));
+    for (String key : Protocol.KEYS) copy.putBoolean(key, values.get(key));
+    copy.putString(SHAPE, LauncherIconShape.read(context).name());
+    return copy;
+  }
+
+  static void write(Bundle copy, OutputStream out) throws IOException {
+    try (JsonWriter json = new JsonWriter(new OutputStreamWriter(out, StandardCharsets.UTF_8))) {
+      json.setIndent("  ");
+      json.beginObject().name("format").value(FORMAT);
+      for (String key : SettingsPublisher.KEYS) json.name(key).value(copy.getBoolean(key));
+      for (String key : Protocol.KEYS) json.name(key).value(copy.getBoolean(key));
+      json.name(SHAPE).value(copy.getString(SHAPE)).endObject();
+    }
+  }
+
+  static Bundle read(InputStream stream) throws IOException {
+    ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+    byte[] buffer = new byte[4096];
+    for (int count; (count = stream.read(buffer)) != -1;) {
+      if (bytes.size() + count > LIMIT) throw new IOException("Oversized backup");
+      bytes.write(buffer, 0, count);
+    }
+    try (JsonReader json = new JsonReader(new InputStreamReader(
+        new ByteArrayInputStream(bytes.toByteArray()), StandardCharsets.UTF_8.newDecoder()))) {
+      Bundle copy = new Bundle();
+      boolean version = false;
+      json.beginObject();
+      while (json.hasNext()) {
+        String key = json.nextName();
+        if (copy.containsKey(key)) throw new IOException("Duplicate preference");
+        if ("format".equals(key)) {
+          if (version || !FORMAT.equals(json.nextString())) throw new IOException("Unknown format");
+          version = true;
+        } else if (SHAPE.equals(key)) {
+          String shape = json.nextString();
+          if (!LauncherIconShape.parse(shape).name().equals(shape)) throw new IOException("Unknown shape");
+          copy.putString(key, shape);
+        } else if (SettingsPublisher.KEYS.contains(key) || Protocol.isFeature(key)) {
+          copy.putBoolean(key, json.nextBoolean());
+        } else throw new IOException("Unknown preference");
+      }
+      json.endObject();
+      if (!version || copy.size() != SettingsPublisher.KEYS.size() + Protocol.KEYS.length + 1
+          || json.peek() != JsonToken.END_DOCUMENT) throw new IOException("Incomplete backup");
+      return copy;
+    } catch (IllegalStateException | IllegalArgumentException invalid) {
+      throw new IOException("Malformed backup", invalid);
+    }
+  }
+
+  static Bundle systemUi(Bundle copy) {
+    Bundle host = new Bundle();
+    for (String key : Protocol.KEYS) host.putBoolean(key, copy.getBoolean(key));
+    return host;
+  }
+
+  static boolean saveLocal(Context context, Bundle copy) {
+    SharedPreferences.Editor editor = CombinedQsSettings.settings(context).edit();
+    for (String key : SettingsPublisher.KEYS) editor.putBoolean(key, copy.getBoolean(key));
+    if (!editor.putString(SHAPE, copy.getString(SHAPE)).commit()) return false;
+    context.getContentResolver().notifyChange(CombinedQsSettings.LAUNCHER_URI, null);
+    return true;
+  }
+}

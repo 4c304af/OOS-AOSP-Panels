@@ -466,8 +466,8 @@ final class CombinedTouch {
 
   private boolean hitControl(ShadeDecor o, float x, float y) throws Exception {
     if (!o.frame.isShown() || !o.frame.isAttachedToWindow() || r.combinedQs.layout.isEditing()) return false;
-    if (o.hitClock(x, y)) return true;
-    // On keyguard only the clock uses this routing. Its native action handles unlocking.
+    if (o.hitClock(x, y) || o.hitDate(x, y)) return true;
+    // Both header actions go through SystemUI's keyguard-aware ActivityStarter.
     if (o != r.combinedQs.layout.touchOwner()) return false;
     if (host == null || !host.isAttachedToWindow() || !belongs(host, o.frame)) host = findHost(o.frame);
     if (host == null) return false;
