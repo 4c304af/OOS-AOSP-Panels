@@ -23,7 +23,8 @@ final class HomeTitle extends MaterialTextView {
   private final GestureDetector gestures;
   private final Rect line = new Rect();
   private final ForegroundColorSpan hidden = new ForegroundColorSpan(Color.TRANSPARENT);
-  private Drawable egret;
+  private Drawable artwork;
+  private boolean showingEgret;
   private int versionStart, versionEnd, taps;
   private long lastTap;
 
@@ -49,9 +50,8 @@ final class HomeTitle extends MaterialTextView {
       lastTap = now;
       if (++taps < TAPS) return;
       taps = 0;
-      boolean show = egret == null;
-      showEgret(show);
-      preferences.edit().putBoolean(EGRET, show).apply();
+      updateArtwork(!showingEgret);
+      preferences.edit().putBoolean(EGRET, showingEgret).apply();
       performHapticFeedback(HapticFeedbackConstants.CONFIRM);
     });
   }
@@ -60,17 +60,24 @@ final class HomeTitle extends MaterialTextView {
     versionStart = start;
     versionEnd = end;
     setText(heading, BufferType.SPANNABLE);
-    if (preferences.getBoolean(EGRET, false)) showEgret(true);
+    updateArtwork(preferences.getBoolean(EGRET, false));
   }
 
-  private void showEgret(boolean show) {
+  private void updateArtwork(boolean showEgret) {
+    showingEgret = showEgret;
+    String language = getResources().getConfiguration().getLocales().get(0).getLanguage();
+    if (showEgret) {
+      artwork = getContext().getDrawable(R.drawable.shirasagi_egret).mutate();
+    } else if ("ja".equals(language)) {
+      artwork = getContext().getDrawable(R.drawable.shirasagi_wordmark).mutate();
+    } else {
+      artwork = null;
+    }
     // Keep the name's original text metrics, wrap points and accessibility label.
     Spannable text = (Spannable) getText();
-    if (show) {
-      egret = getContext().getDrawable(R.drawable.shirasagi_egret).mutate();
+    if (artwork != null) {
       text.setSpan(hidden, 0, versionStart - 1, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
     } else {
-      egret = null;
       text.removeSpan(hidden);
     }
     invalidate();
@@ -97,19 +104,19 @@ final class HomeTitle extends MaterialTextView {
 
   @Override protected void onDraw(Canvas canvas) {
     super.onDraw(canvas);
-    if (egret == null) return;
+    if (artwork == null) return;
     Layout layout = getLayout();
     getLineBounds(0, line);
     boolean stacked = layout.getLineForOffset(versionStart) > 0;
     float end = stacked ? layout.getLineRight(0) : layout.getPrimaryHorizontal(versionStart - 1);
     float available = end - layout.getLineLeft(0);
-    float aspect = (float) egret.getIntrinsicWidth() / egret.getIntrinsicHeight();
+    float aspect = (float) artwork.getIntrinsicWidth() / artwork.getIntrinsicHeight();
     float gap = 4 * getResources().getDisplayMetrics().density;
     int height = Math.round(Math.min(available / aspect, stacked ? line.height() - gap : getHeight()));
     int x = getCompoundPaddingLeft() + Math.round(layout.getLineLeft(0));
     int y = stacked ? line.top : (getHeight() - height) / 2;
-    egret.setBounds(x, y, x + Math.round(height * aspect), y + height);
-    egret.setTint(getCurrentTextColor());
-    egret.draw(canvas);
+    artwork.setBounds(x, y, x + Math.round(height * aspect), y + height);
+    artwork.setTint(getCurrentTextColor());
+    artwork.draw(canvas);
   }
 }

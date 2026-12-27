@@ -5,8 +5,11 @@ import static org.junit.Assert.*;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Rect;
+import android.graphics.drawable.Drawable;
 import android.os.SystemClock;
 import android.text.Layout;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
 import android.view.MotionEvent;
 import android.view.View;
 import android.widget.TextView;
@@ -24,15 +27,20 @@ import org.robolectric.shadows.ShadowLooper;
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 public class HomeTitleTest {
   @Test public void onlyConsecutiveVersionTapsToggleTheJapaneseTitle() {
-    checkToggle(822, 0);
+    checkToggle(822, 0, true);
+  }
+
+  @Test @Config(qualifiers = "ja-rJP-w320dp-h720dp-night-xhdpi")
+  public void compactJapaneseTitleRestoresTheWordmarkInDarkMode() {
+    checkToggle(640, 1, true);
   }
 
   @Test @Config(qualifiers = "zh-rTW-w320dp-h720dp-night-xhdpi")
   public void wrappedVersionStillTogglesInOtherLanguages() {
-    checkToggle(640, 1);
+    checkToggle(640, 1, false);
   }
 
-  private void checkToggle(int width, int row) {
+  private void checkToggle(int width, int row, boolean japanese) {
     try (var controller = Robolectric.buildActivity(MainActivity.class).setup().visible()) {
       TextView title = heading(controller.get(), width);
       String label = title.getContentDescription().toString();
@@ -41,6 +49,13 @@ public class HomeTitleTest {
       int start = title.getText().toString().indexOf(version);
       Layout layout = title.getLayout();
       assertEquals(row, layout.getLineForOffset(start));
+      if (japanese) {
+        assertTrue(label.startsWith("しらさぎ"));
+        assertWordmark(title, original, row);
+      } else {
+        assertEquals(0, ((Spanned) title.getText()).getSpans(
+            0, start - 1, ForegroundColorSpan.class).length);
+      }
       Rect line = new Rect();
       title.getLineBounds(row, line);
       float left = layout.getPrimaryHorizontal(start);
@@ -71,6 +86,19 @@ public class HomeTitleTest {
       for (int i = 0; i < 7; i++) tap(title, x, y);
       assertTrue(original.sameAs(draw(title)));
     }
+  }
+
+  private static void assertWordmark(TextView title, Bitmap actual, int row) {
+    Drawable wordmark = title.getContext().getDrawable(R.drawable.shirasagi_wordmark).mutate();
+    wordmark.setTint(title.getCurrentTextColor());
+    int width = wordmark.getIntrinsicWidth(), height = wordmark.getIntrinsicHeight();
+    Bitmap expected = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+    wordmark.setBounds(0, 0, width, height);
+    wordmark.draw(new Canvas(expected));
+    Rect first = new Rect();
+    title.getLineBounds(0, first);
+    int top = row == 0 ? (title.getHeight() - height) / 2 : first.top;
+    assertTrue(expected.sameAs(Bitmap.createBitmap(actual, 0, top, width, height)));
   }
 
   private static TextView heading(MainActivity activity, int width) {
