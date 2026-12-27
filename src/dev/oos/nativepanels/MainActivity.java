@@ -46,9 +46,7 @@ import java.util.*;
 
 public final class MainActivity extends AppCompatActivity {
   private final Handler handler = new Handler(Looper.getMainLooper());
-  private LinearLayout oosGroup;
-  private boolean groupHidden;
-  private android.animation.ValueAnimator groupMotion;
+  private final List<ExpandableSettings> groups = new ArrayList<>();
   private record SettingRow(String key, MaterialSwitch toggle, View clickableRow, View childLabel) {
     void setEnabled(boolean enabled) {
       toggle.setEnabled(enabled);
@@ -154,7 +152,7 @@ public final class MainActivity extends AppCompatActivity {
   protected void onDestroy() {
     permissionScope.removeObserver(permissionScopeObserver);
     bluetoothDetailsScope.removeObserver(bluetoothScopeObserver);
-    cancelGroupMotion();
+    clearGroups();
     super.onDestroy();
   }
 
@@ -250,8 +248,7 @@ public final class MainActivity extends AppCompatActivity {
     back.setEnabled(false);
     reportView = null;
     settings.clear();
-    cancelGroupMotion();
-    oosGroup = null;
+    clearGroups();
     LinearLayout page = page();
     LinearLayout top = row();
     MaterialTextView title = new MaterialTextView(this) {
@@ -354,10 +351,9 @@ public final class MainActivity extends AppCompatActivity {
         R.drawable.ic_battery);
 
     // Keep the heading and the preview hint inside the animated container.
-    oosGroup = column();
+    LinearLayout oosGroup = column();
     page.addView(oosGroup, new LinearLayout.LayoutParams(-1, -2));
-    groupHidden = CombinedQsSettings.enabled(this);
-    oosGroup.setVisibility(groupHidden ? View.GONE : View.VISIBLE);
+    groups.add(new ExpandableSettings(oosGroup, CombinedQsSettings.QUERY, false));
     LinearLayout panels = section(oosGroup, R.string.section_oos);
     feature(panels, "internet", R.string.internet, 0, R.drawable.ic_wifi);
     feature(panels, "modes", R.string.modes, 0, R.drawable.ic_dnd);
@@ -492,19 +488,26 @@ public final class MainActivity extends AppCompatActivity {
 
   private record Option(String key, int title, int icon) {}
 
+  private static String preferenceKey(String key) {
+    return "combined_qs".equals(key) ? CombinedQsSettings.QUERY : key;
+  }
+
   private void feature(LinearLayout list, String key, int titleId, int description, int iconRes,
       Option... options) {
     LinearLayout body = column();
     addFeatureRow(body, key, titleId, description, iconRes, false);
     if (Protocol.LOCK_OVERFLOW.equals(key)) addNotificationTest(body);
     if (options.length > 0) {
+      LinearLayout children = column();
+      body.addView(children, new LinearLayout.LayoutParams(-1, -2));
       var divider = new com.google.android.material.divider.MaterialDivider(this);
       divider.setDividerInsetStart(dp(64));
       divider.setDividerInsetEnd(dp(16));
-      body.addView(divider);
+      children.addView(divider);
+      for (Option option : options)
+        addFeatureRow(children, option.key(), option.title(), 0, option.icon(), true);
+      groups.add(new ExpandableSettings(children, preferenceKey(key), true));
     }
-    for (Option option : options)
-      addFeatureRow(body, option.key(), option.title(), 0, option.icon(), true);
     String scope = switch (key) {
       case CombinedQsSettings.PERMISSION_DIALOG -> "permission";
       case CombinedQsSettings.BLUETOOTH_DETAILS -> "bluetooth";
@@ -517,7 +520,7 @@ public final class MainActivity extends AppCompatActivity {
 
   private void addFeatureRow(LinearLayout body, String key, int titleId, int description, int iconRes,
       boolean dependent) {
-    featureNames.put("combined_qs".equals(key) ? CombinedQsSettings.QUERY : key, titleId);
+    featureNames.put(preferenceKey(key), titleId);
     boolean preview = Protocol.oosPanel(key) || "ime".equals(key);
     boolean compact = dependent || Protocol.CLIPBOARD_TOAST.equals(key) || Protocol.LOCK_CAPSULE_COLORS.equals(key);
     LinearLayout line = row();
@@ -725,18 +728,17 @@ public final class MainActivity extends AppCompatActivity {
       return;
     }
     boolean combined = "combined_qs".equals(key);
-    if (!CombinedQsSettings.setEnabled(this, combined ? CombinedQsSettings.QUERY : key, checked)) {
+    if (!CombinedQsSettings.setEnabled(this, preferenceKey(key), checked)) {
       updateState();
       Snackbar.make(scroll, R.string.combined_save_failed, Snackbar.LENGTH_LONG).show();
     } else if (combined || CombinedQsSettings.HOME_BATTERY.equals(key)) {
-      if (combined) updateOosCards(checked, true);
-      updateState();
+      updateState(combined);
       request("status", null, false);
     } else if (CombinedQsSettings.PERMISSION_DIALOG.equals(key)) permissionScope.request();
     else if (CombinedQsSettings.BLUETOOTH_DETAILS.equals(key)) bluetoothDetailsScope.request();
     else if (CombinedQsSettings.LAUNCHER_ICONS.equals(key)) launcherScope.request();
     else if (CombinedQsSettings.SCREENSHOT.equals(key)) {
-      updateState();
+      updateState(true);
       screenshotScope.request();
     }
   }
@@ -821,67 +823,9 @@ public final class MainActivity extends AppCompatActivity {
     button.setVisibility(visible ? View.VISIBLE : View.GONE);
   }
 
-  private void cancelGroupMotion() {
-    if (groupMotion == null) return;
-    groupMotion.removeAllListeners();
-    groupMotion.removeAllUpdateListeners();
-    groupMotion.cancel();
-    groupMotion = null;
-  }
-
-  private void updateOosCards(boolean hide, boolean animate) {
-    LinearLayout group = oosGroup;
-    if (group == null || hide == groupHidden) return;
-    groupHidden = hide;
-    int runningHeight = group.getLayoutParams().height;
-    int from = group.getVisibility() == View.GONE ? 0
-        : groupMotion != null && runningHeight >= 0 ? runningHeight : group.getHeight();
-    float fromAlpha = group.getVisibility() == View.GONE ? 0f : group.getAlpha();
-    cancelGroupMotion();
-    ViewGroup.LayoutParams lp = group.getLayoutParams();
-    boolean motion = animate && android.animation.ValueAnimator.areAnimatorsEnabled()
-        && group.isAttachedToWindow() && ((View)group.getParent()).getWidth() > 0;
-    if (!motion) {
-      group.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
-      lp.height = -2; group.setLayoutParams(lp);
-      group.setAlpha(1f);
-      group.setVisibility(hide ? View.GONE : View.VISIBLE);
-      return;
-    }
-    // A single clipped container also moves the settings below it. On reversal,
-    // start from the current height and alpha, even before the next layout pass.
-    int width = group.getWidth();
-    if (width <= 0) {
-      View parent = (View)group.getParent();
-      width = parent.getWidth() - parent.getPaddingStart() - parent.getPaddingEnd();
-    }
-    group.setVisibility(View.VISIBLE);
-    group.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-        View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
-    int to = hide ? 0 : group.getMeasuredHeight();
-    lp.height = from; group.setLayoutParams(lp); group.setAlpha(fromAlpha);
-    group.setImportantForAccessibility(hide ? View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-        : View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
-    android.animation.ValueAnimator animator = android.animation.ValueAnimator.ofFloat(0f, 1f);
-    groupMotion = animator;
-    animator.setDuration(hide ? 230 : 300);
-    animator.setInterpolator(new android.view.animation.PathInterpolator(.2f, 0f, 0f, 1f));
-    animator.addUpdateListener(a -> {
-      float t = (Float)a.getAnimatedValue();
-      lp.height = Math.round(from + (to - from) * t);
-      group.setLayoutParams(lp);
-      group.setAlpha(fromAlpha + ((hide ? 0f : 1f) - fromAlpha) * t);
-    });
-    animator.addListener(new android.animation.AnimatorListenerAdapter() {
-      @Override public void onAnimationEnd(android.animation.Animator ended) {
-        groupMotion = null;
-        group.setVisibility(hide ? View.GONE : View.VISIBLE);
-        lp.height = -2; group.setLayoutParams(lp);
-        group.setAlpha(1f);
-        group.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
-      }
-    });
-    animator.start();
+  private void clearGroups() {
+    for (ExpandableSettings group : groups) group.cancel();
+    groups.clear();
   }
 
   private void showFeatureStatus() {
@@ -1024,8 +968,7 @@ public final class MainActivity extends AppCompatActivity {
   }
 
   private void showDiagnostics() {
-    cancelGroupMotion();
-    oosGroup = null;
+    clearGroups();
     settings.clear();
     back.setEnabled(true);
     LinearLayout page = page();
@@ -1304,9 +1247,13 @@ public final class MainActivity extends AppCompatActivity {
   }
 
   private void updateState() {
+    updateState(false);
+  }
+
+  private void updateState(boolean animateGroups) {
     updateRestartActions();
     boolean combined = CombinedQsSettings.enabled(this);
-    updateOosCards(combined, false);
+    for (ExpandableSettings group : groups) group.refresh(animateGroups);
     updating = true;
     for (SettingRow item : settings) {
       String key = item.key();
@@ -1315,7 +1262,7 @@ public final class MainActivity extends AppCompatActivity {
         item.setEnabled(CombinedQsSettings.enabled(this, CombinedQsSettings.SCREENSHOT));
         toggle.setChecked(CombinedQsSettings.enabled(this, key));
       } else if ("combined_qs".equals(key) || CombinedQsSettings.standalone(key)) {
-        toggle.setChecked(CombinedQsSettings.enabled(this, "combined_qs".equals(key) ? CombinedQsSettings.QUERY : key));
+        toggle.setChecked(CombinedQsSettings.enabled(this, preferenceKey(key)));
       } else {
         boolean stored = Boolean.TRUE.equals(values.get(key));
         toggle.setChecked(stored);

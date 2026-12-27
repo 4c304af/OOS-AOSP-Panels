@@ -150,10 +150,13 @@ public class ScreenTest {
         ShadowLooper.idleMainLooper();
         View decor = controller.get().getWindow().getDecorView();
         MaterialSwitch seconds = decor.findViewWithTag(Protocol.QS_CLOCK_SECONDS);
+        assertFalse(seconds.isShown());
         assertFalse(seconds.isChecked());
         assertFalse(seconds.isEnabled());
         decor.findViewWithTag("combined_qs").performClick();
         ShadowLooper.idleMainLooper(400, java.util.concurrent.TimeUnit.MILLISECONDS);
+        assertTrue(seconds.isShown());
+        assertFalse(decor.findViewWithTag("internet").isShown());
         assertTrue(seconds.isEnabled());
         seconds.performClick();
         assertFalse(seconds.isChecked());
@@ -165,11 +168,15 @@ public class ScreenTest {
         ShadowLooper.idleMainLooper();
         decor = controller.get().getWindow().getDecorView();
         seconds = decor.findViewWithTag(Protocol.QS_CLOCK_SECONDS);
+        assertTrue(seconds.isShown());
         assertTrue(seconds.isChecked());
         assertTrue(seconds.isEnabled());
         decor.findViewWithTag("combined_qs").performClick();
         assertFalse(seconds.isEnabled());
         assertTrue(seconds.isChecked());
+        ShadowLooper.idleMainLooper(400, java.util.concurrent.TimeUnit.MILLISECONDS);
+        assertFalse(seconds.isShown());
+        assertTrue(decor.findViewWithTag("internet").isShown());
       }
     }
   }
@@ -207,11 +214,16 @@ public class ScreenTest {
       View root = controller.get().getWindow().getDecorView();
       MaterialSwitch hide = root.findViewWithTag(CombinedQsSettings.HIDE_MIND_SPACE);
       MaterialSwitch trash = root.findViewWithTag(CombinedQsSettings.SHOW_DELETE);
+      assertFalse(hide.isShown());
+      assertFalse(trash.isShown());
       assertFalse(hide.isEnabled());
       assertFalse(trash.isEnabled());
       assertFalse(hide.isChecked());
       assertFalse(trash.isChecked());
       root.findViewWithTag(CombinedQsSettings.SCREENSHOT).performClick();
+      ShadowLooper.idleMainLooper(400, java.util.concurrent.TimeUnit.MILLISECONDS);
+      assertTrue(hide.isShown());
+      assertTrue(trash.isShown());
       assertTrue(hide.isEnabled());
       assertTrue(trash.isEnabled());
       hide.performClick();
@@ -226,6 +238,19 @@ public class ScreenTest {
       trash.performClick();
       assertTrue(CombinedQsSettings.enabled(controller.get(), CombinedQsSettings.SHOW_DELETE));
       assertTrue(CombinedQsSettings.enabled(controller.get(), CombinedQsSettings.HIDE_MIND_SPACE));
+      View parent = root.findViewWithTag(CombinedQsSettings.SCREENSHOT);
+      parent.performClick();
+      ShadowLooper.idleMainLooper(400, java.util.concurrent.TimeUnit.MILLISECONDS);
+      assertFalse(hide.isShown());
+      assertFalse(trash.isShown());
+      assertTrue(root.findViewWithTag(Protocol.CLIPBOARD_TOAST).isShown());
+      parent.performClick();
+      ShadowLooper.idleMainLooper(60, java.util.concurrent.TimeUnit.MILLISECONDS);
+      parent.performClick();
+      parent.performClick();
+      ShadowLooper.idleMainLooper(400, java.util.concurrent.TimeUnit.MILLISECONDS);
+      assertTrue(hide.isShown() && hide.isChecked());
+      assertTrue(trash.isShown() && trash.isChecked());
       trash.requestRectangleOnScreen(new android.graphics.Rect(0, 0, trash.getWidth(), trash.getHeight()), true);
       capture(root, "screenshot-settings.png");
     }
@@ -673,6 +698,9 @@ public class ScreenTest {
       View about = findText(root, activity.getString(R.string.section_about));
       about.getLocationInWindow(position);
       assertTrue(previous < position[1]);
+      root.findViewWithTag("combined_qs").performClick();
+      root.findViewWithTag(CombinedQsSettings.SCREENSHOT).performClick();
+      ShadowLooper.idleMainLooper(400, java.util.concurrent.TimeUnit.MILLISECONDS);
       for (String[] group : new String[][]{
           {"combined_qs", Protocol.QS_CLOCK_SECONDS},
           {CombinedQsSettings.SCREENSHOT, CombinedQsSettings.HIDE_MIND_SPACE, CombinedQsSettings.SHOW_DELETE}}) {
