@@ -72,7 +72,7 @@ public class ScreenTest {
   @Test
   public void diagnosticsShowsFeatureStatusAndAboutKeepsTheBackupPicker() throws Exception {
     try (var host = new TestSystemUiReceiver()) {
-      host.enableCardHook();
+      host.selectCombinedQs();
       host.preferences.edit().putBoolean("privacy", true).commit();
       try (var controller = Robolectric.buildActivity(MainActivity.class).setup().visible()) {
         MainActivity app = controller.get();
@@ -144,7 +144,7 @@ public class ScreenTest {
 
   @Test public void secondsRowRequiresQuickSettingsAndPersistsAfterAcknowledgement() throws Exception {
     try (TestSystemUiReceiver host = new TestSystemUiReceiver()) {
-      host.enableCardHook();
+      host.selectCombinedQs();
       try (ActivityController<MainActivity> controller =
           Robolectric.buildActivity(MainActivity.class).setup().visible()) {
         ShadowLooper.idleMainLooper();
@@ -203,7 +203,7 @@ public class ScreenTest {
           if (key.equals(Protocol.CLIPBOARD_TOAST)) assertFalse(host.preferences.getBoolean(Protocol.CLIPBOARD, false));
           if (key.equals(Protocol.LOCK_CAPSULE_COLORS)) assertFalse(host.preferences.getBoolean(Protocol.LOCK_OVERFLOW, false));
         }
-        assertFalse(host.preferences.getBoolean("notification_cards", false));
+        assertNull(root.findViewWithTag("notification_cards"));
       }
     }
   }
@@ -253,40 +253,6 @@ public class ScreenTest {
       assertTrue(trash.isShown() && trash.isChecked());
       trash.requestRectangleOnScreen(new android.graphics.Rect(0, 0, trash.getWidth(), trash.getHeight()), true);
       capture(root, "screenshot-settings.png");
-    }
-  }
-
-  @Test public void inactiveCardHookKeepsAnOffSwitchDisabled() throws Exception {
-    try (TestSystemUiReceiver host = new TestSystemUiReceiver();
-        ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup()) {
-      ShadowLooper.idleMainLooper();
-      MaterialSwitch toggle = controller.get().getWindow().getDecorView().findViewWithTag("notification_cards");
-      assertFalse(toggle.isEnabled());
-      assertFalse(toggle.isChecked());
-      assertFalse(host.preferences.contains("notification_cards"));
-    }
-  }
-
-  @Test public void notificationCardSwitchWaitsForAcknowledgementAndSurvivesReopening() throws Exception {
-    try (TestSystemUiReceiver host = new TestSystemUiReceiver()) {
-      host.enableCardHook();
-      try (ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup()) {
-        ShadowLooper.idleMainLooper();
-        MaterialSwitch toggle = controller.get().getWindow().getDecorView().findViewWithTag("notification_cards");
-        assertTrue(toggle.isEnabled());
-        assertFalse(toggle.isChecked());
-        toggle.performClick();
-        assertFalse(toggle.isChecked());
-        assertFalse(toggle.isEnabled());
-        ShadowLooper.idleMainLooper();
-        assertTrue(toggle.isChecked());
-        assertTrue(toggle.isEnabled());
-        assertTrue(host.preferences.getBoolean("notification_cards", false));
-        controller.recreate();
-        ShadowLooper.idleMainLooper();
-        toggle = controller.get().getWindow().getDecorView().findViewWithTag("notification_cards");
-        assertTrue(toggle.isChecked());
-      }
     }
   }
 
@@ -667,7 +633,7 @@ public class ScreenTest {
       String[][] groups = {
           {"combined_qs", CombinedQsSettings.HOME_BATTERY},
           {"internet", "modes", "bluetooth", "media", "users", "privacy", "flashlight"},
-          {"notification_cards", "channels", Protocol.LOCK_OVERFLOW, Protocol.LOCK_CAPSULE_COLORS},
+          {"channels", Protocol.LOCK_OVERFLOW, Protocol.LOCK_CAPSULE_COLORS},
           {Protocol.CLIPBOARD, CombinedQsSettings.SCREENSHOT, Protocol.CLIPBOARD_TOAST},
           {CombinedQsSettings.PERMISSION_DIALOG, CombinedQsSettings.BLUETOOTH_DETAILS, "ime",
               CombinedQsSettings.LAUNCHER_ICONS}

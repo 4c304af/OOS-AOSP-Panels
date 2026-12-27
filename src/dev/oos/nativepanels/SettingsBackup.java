@@ -45,7 +45,7 @@ final class SettingsBackup {
     try (JsonReader json = new JsonReader(new InputStreamReader(
         new ByteArrayInputStream(bytes.toByteArray()), StandardCharsets.UTF_8.newDecoder()))) {
       Bundle copy = new Bundle();
-      boolean version = false;
+      boolean version = false, legacyCards = false;
       json.beginObject();
       while (json.hasNext()) {
         String key = json.nextName();
@@ -53,6 +53,11 @@ final class SettingsBackup {
         if ("format".equals(key)) {
           if (version || !FORMAT.equals(json.nextString())) throw new IOException("Unknown format");
           version = true;
+        } else if ("notification_cards".equals(key)) {
+          // v1 backups used to include a separate card renderer. Never restore that flag.
+          if (legacyCards) throw new IOException("Duplicate preference");
+          json.nextBoolean();
+          legacyCards = true;
         } else if (SHAPE.equals(key)) {
           String shape = json.nextString();
           if (!LauncherIconShape.parse(shape).name().equals(shape)) throw new IOException("Unknown shape");

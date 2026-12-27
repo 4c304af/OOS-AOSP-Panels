@@ -599,14 +599,12 @@ final class ShadeDecor implements View.OnAttachStateChangeListener, ViewTreeObse
     boolean changedLock = lockedShade != restricted;
     boolean opening = value && !open && !restricted;
     checkOpeningAlpha = opening;
-    if (layout != null && value && !restricted && (!open || changedLock)) layout.cards.beginPull();
     lockedShade = restricted;
     open = value;
     if (layout != null && (!value || restricted)) {
       layout.media.frames.reset();
       layout.touch.cancelGestures();
       layout.notificationScrim.endPull();
-      layout.cards.clear();
     }
     if (changedLock && restricted) {
       preview.reset();
@@ -647,7 +645,6 @@ final class ShadeDecor implements View.OnAttachStateChangeListener, ViewTreeObse
   @Override public void onViewDetachedFromWindow(View view) {
     resetPlacement(false);
     if (layout != null) {
-      layout.cards.clear();
       layout.notificationScrim.release();
       layout.media.stop();
     }
@@ -833,10 +830,6 @@ final class ShadeDecor implements View.OnAttachStateChangeListener, ViewTreeObse
       splitChrome.syncPrivacy(showSplit && sharedHeader.placed() && statusIcons != null && statusIcons.chipVisible());
       if (lockedShade || editing || mirroring) layout.notificationScrim.hide();
       else layout.notificationScrim.update(frame, layout.shadeExpansion, fraction);
-      boolean cardsEnabled = runtime.enabled("notification_cards");
-      layout.cards.setEnabled(cardsEnabled);
-      if (lockedShade || editing || mirroring || !cardsEnabled || (!layout.notificationScrim.isSplit() && fraction >= 1f)) layout.cards.clear();
-      else layout.cards.update(frame);
       if (editing) {
         resetContentMotion();
         header.setVisibility(View.INVISIBLE);

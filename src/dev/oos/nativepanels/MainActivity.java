@@ -364,8 +364,6 @@ public final class MainActivity extends AppCompatActivity {
     feature(panels, "flashlight", R.string.flashlight, 0, R.drawable.ic_flashlight);
 
     LinearLayout notifications = section(page, R.string.section_notifications);
-    feature(notifications, "notification_cards", R.string.notification_cards,
-        R.string.notification_cards_desc, R.drawable.ic_diagnostics);
     feature(notifications, "channels", R.string.channels, R.string.channels_desc, R.drawable.ic_channels);
     feature(notifications, Protocol.LOCK_OVERFLOW, R.string.lock_overflow,
         R.string.lock_overflow_desc, R.drawable.ic_notification_pill);

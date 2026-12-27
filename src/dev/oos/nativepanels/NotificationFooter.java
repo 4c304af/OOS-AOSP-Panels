@@ -8,6 +8,7 @@ import java.lang.reflect.Method;
 /** Pick SystemUI's existing footer binding instead of starting OPlus's floating button collector. */
 final class NotificationFooter {
   private volatile String state = "unavailable";
+  private final NotificationFooterColors colors = new NotificationFooterColors();
 
   void install(PanelRuntime runtime) throws ReflectiveOperationException {
     String pkg = "com.android.systemui.statusbar.notification.";
@@ -42,6 +43,7 @@ final class NotificationFooter {
             if (useNative(selected, split, history.get(view), clear.get(view), settings.get(view))) {
               // A previous binding may still have left the floating button visible.
               dismiss.invoke(controls, false);
+              colors.bind(view);
               state = "native";
               return false;
             }
@@ -49,10 +51,15 @@ final class NotificationFooter {
           } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             state = e.getClass().getSimpleName();
           }
+          colors.bind(null);
           return chain.proceed();
         });
     runtime.module.deoptimize(caller);
     state = "waiting";
+    try { colors.install(runtime, footer, history, clear, settings); }
+    catch (ReflectiveOperationException | RuntimeException | LinkageError unavailable) {
+      // Palette integration is optional. Keep the native actions available.
+    }
   }
 
   static boolean useNative(boolean selected, Object separate, Object history, Object clear, Object settings) {
@@ -61,4 +68,5 @@ final class NotificationFooter {
   }
 
   String state() { return state; }
+  String report() { return state + " colors=" + colors.status(); }
 }

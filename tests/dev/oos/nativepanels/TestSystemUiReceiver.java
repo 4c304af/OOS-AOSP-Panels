@@ -47,9 +47,8 @@ final class TestSystemUiReceiver implements AutoCloseable {
     context.registerReceiver(receiver, new IntentFilter(Protocol.ACTION), Context.RECEIVER_EXPORTED);
   }
 
-  void enableCardHook() throws Exception {
+  void selectCombinedQs() {
     runtime.combinedQs.status = R.string.combined_selected;
-    Reflect.field(NotificationCards.class, "ready").setBoolean(runtime.combinedQs.layout.cards, true);
   }
 
   @Override public void close() {

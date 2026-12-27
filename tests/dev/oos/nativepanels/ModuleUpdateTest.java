@@ -70,15 +70,15 @@ public class ModuleUpdateTest {
     assertFalse(Protocol.hasLiveState(reply.values()));
   }
 
-  @Test public void notificationCardsAreOnlySavedWhenTheInstalledHookCanApplyThem() throws Exception {
+  @Test public void clockSecondsAreOnlySavedWhenTheInstalledGridCanApplyThem() throws Exception {
     try (TestSystemUiReceiver host = new TestSystemUiReceiver()) {
-      String key = "notification_cards";
+      String key = Protocol.QS_CLOCK_SECONDS;
       Intent enable = new Intent().putExtra("command", "set").putExtra("feature", key).putExtra("enabled", true);
       RuntimeReply rejected = host.runtime.handleCommand(enable);
       assertEquals(Protocol.UNAVAILABLE, rejected.code());
       assertFalse(host.preferences.contains(key));
       assertFalse(rejected.values().getBundle(Protocol.AVAILABLE).getBoolean(key));
-      host.enableCardHook();
+      host.selectCombinedQs();
       // This host has no diagnostic resources. A formatting error must not undo or hide a write.
       RuntimeReply applied = host.runtime.handleCommand(enable);
       assertNotNull(applied.failure());
@@ -103,10 +103,10 @@ public class ModuleUpdateTest {
       state.putString(Protocol.REVISION, "89");
       assertFalse(Protocol.hasLiveState(state));
       state.putString(Protocol.REVISION, BuildConfig.SYSTEM_UI_REVISION);
-      state.remove("notification_cards");
+      state.remove(Protocol.QS_CLOCK_SECONDS);
       assertFalse(Protocol.hasLiveState(state));
-      state.putBoolean("notification_cards", false);
-      state.getBundle(Protocol.AVAILABLE).remove("notification_cards");
+      state.putBoolean(Protocol.QS_CLOCK_SECONDS, false);
+      state.getBundle(Protocol.AVAILABLE).remove(Protocol.QS_CLOCK_SECONDS);
       assertFalse(Protocol.hasLiveState(state));
     }
   }
@@ -114,11 +114,11 @@ public class ModuleUpdateTest {
   @Test public void validRepliesKeepTheirOriginalStateAndDiagnostics() {
     Bundle values = new Bundle();
     values.putBoolean("ready", true);
-    values.putBoolean("notification_cards", true);
+    values.putBoolean(Protocol.QS_CLOCK_SECONDS, true);
     RuntimeReply expected = new RuntimeReply(1, "Current SystemUI status", values, null);
     RuntimeReply actual = RuntimeReply.capture(() -> expected);
     assertSame(expected, actual);
-    assertTrue(actual.values().getBoolean("notification_cards"));
+    assertTrue(actual.values().getBoolean(Protocol.QS_CLOCK_SECONDS));
     assertNull(actual.failure());
   }
 

@@ -173,8 +173,6 @@
     <string name="pill_test_title">Test notification %1$d</string>
     <string name="pill_test_blocked">Allow notifications to send a test.</string>
     <string name="pill_test_settings">Settings</string>
-    <string name="notification_cards">AOSP notification cards</string>
-    <string name="notification_cards_desc">Use AOSP backgrounds, corners and spacing in combined mode</string>
     <string name="bluetooth_details">Android Bluetooth device settings</string>
     <string name="bluetooth_details_desc">Use Android device details in Settings and Quick Settings</string>
     <string name="bluetooth_scope_connecting">Connecting to LSPosed…</string>

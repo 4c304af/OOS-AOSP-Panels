@@ -275,7 +275,7 @@ final class CombinedQsExpansion {
     catch (ReflectiveOperationException missing) { runtime.combinedQs.layout.warn(missing); }
     try { installLockedDrag(runtime, controller, qs, bar, dozing, expansionEnabled); }
     catch (ReflectiveOperationException missing) { runtime.combinedQs.layout.warn(missing); }
-    try { installLockedClipping(runtime, compose, controller, qs, bar, dozing, expansionEnabled); }
+    try { installClipping(runtime, compose, controller, qs, bar, dozing, expansionEnabled); }
     catch (ReflectiveOperationException missing) { runtime.combinedQs.layout.warn(missing); }
     try { installScrollCallback(runtime, controller, qs, split, bar, dozing, getPanel); }
     catch (ReflectiveOperationException missing) { runtime.combinedQs.layout.warn(missing); }
@@ -348,7 +348,7 @@ final class CombinedQsExpansion {
     runtime.module.deoptimize(dragCaller);
   }
 
-  private void installLockedClipping(PanelRuntime runtime, Class<?> compose, Class<?> controller,
+  private void installClipping(PanelRuntime runtime, Class<?> compose, Class<?> controller,
       Field qs, Field bar, Field dozing, Method expansionEnabled) throws ReflectiveOperationException {
     Field overscrolling = Reflect.field(controller, "mStackScrollerOverscrolling");
     Field viewModel = Reflect.field(compose, "viewModel");
@@ -359,7 +359,7 @@ final class CombinedQsExpansion {
         int.class, int.class, int.class, int.class, boolean.class);
     Method clip = compose.getDeclaredMethod("setFancyClipping",
         int.class, int.class, int.class, int.class, int.class, boolean.class, boolean.class);
-    runtime.module.hook(clip).setId("native-panels:locked-qs-clipping")
+    runtime.module.hook(clip).setId("native-panels:qs-clipping")
         .setExceptionMode(XposedInterface.ExceptionMode.PROTECTIVE).intercept(chain -> {
           // OOS enables this exclusion only when QS is visible in single-column shade.
           Fragment fragment = (Fragment)chain.getThisObject();
@@ -367,6 +367,15 @@ final class CombinedQsExpansion {
           Object host = controllerRef.get();
           if (host == null || qs.get(host) != fragment) return chain.proceed();
           int barState = bar.getInt(host);
+          if (barState == SHADE && !dozing.getBoolean(host)) {
+            int original = (Integer)chain.getArg(4);
+            int radius = runtime.combinedQs.layout.notificationScrim.exclusionRadius(
+                fragment.getView(), (Integer)chain.getArg(1), original);
+            if (radius == original) return chain.proceed();
+            Object[] args = chain.getArgs().toArray();
+            args[4] = radius;
+            return chain.proceed(args);
+          }
           if ((barState != KEYGUARD && barState != SHADE_LOCKED) || dozing.getBoolean(host)
               || overscrolling.getBoolean(host)) return chain.proceed();
           View root = fragment.getView();

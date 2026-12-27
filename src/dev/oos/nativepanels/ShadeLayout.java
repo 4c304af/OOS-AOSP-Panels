@@ -16,7 +16,6 @@ import java.lang.reflect.Proxy;
 /** Bridges the stock QS composition and its host view in combined mode. */
 final class ShadeLayout {
   private final PanelRuntime runtime;
-  final NotificationCards cards = new NotificationCards();
   final NotificationStackScrim notificationScrim = new NotificationStackScrim();
   final CombinedTouch touch;
   final CombinedMedia media;
@@ -68,7 +67,6 @@ final class ShadeLayout {
     model.clear();
     open = false;
     lockedShade = false;
-    cards.clear();
     notificationScrim.release();
     shadeExpansion = 0;
     qsExpansion = 0;
@@ -86,7 +84,6 @@ final class ShadeLayout {
   void install(Class<?> fragment) {
     try { panelWidth.install(runtime, fragment, this); }
     catch (ReflectiveOperationException | RuntimeException | LinkageError missing) { warn(missing); }
-    try { cards.install(runtime); } catch (ReflectiveOperationException e) { warn(e); }
     try { notificationScrim.install(runtime); } catch (ReflectiveOperationException e) { warn(e); }
     try {
       editing = fragment.getDeclaredMethod("isCustomizing");
@@ -584,7 +581,7 @@ final class ShadeLayout {
 
   String report() {
     ShadeDecor current = decor.get();
-    return (current == null ? "QS layout: no frame" : current.report() + " qsExpansion=" + qsExpansion + panelWidth.report() + "\n" + touch.report() + "\n" + media.report() + "\nQS notification scrim: " + notificationScrim.report() + "\nQS notification cards: " + cards.report() + "\n" + runtime.settingsLaunch.report() + (warning.isEmpty() ? "" : "\nQS layout warning: " + warning))
+    return (current == null ? "QS layout: no frame" : current.report() + " qsExpansion=" + qsExpansion + panelWidth.report() + "\n" + touch.report() + "\n" + media.report() + "\nQS notification scrim: " + notificationScrim.report() + "\n" + runtime.settingsLaunch.report() + (warning.isEmpty() ? "" : "\nQS layout warning: " + warning))
         + "\n" + brightness.report();
   }
 

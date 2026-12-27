@@ -19,6 +19,18 @@ public class NotificationRowInsetTest {
   }
 
   private final Stack stack = new Stack();
+
+  @Test public void fullWidthGridCutsOutTheSameRoundedSurfaceAsTheNotificationBackground() throws Exception {
+    NotificationStackScrim scrim = new NotificationStackScrim();
+    stack.layout(0, 0, 1440, 3168);
+    assertEquals(56, scrim.exclusionRadius(stack, 650, 56));
+    Reflect.field(NotificationStackScrim.class, "installed").setBoolean(scrim, true);
+    int radius = Math.round(32 * stack.getResources().getDisplayMetrics().density);
+    assertEquals(radius, scrim.exclusionRadius(stack, 650, 56));
+    assertEquals(radius, scrim.exclusionRadius(stack, 1200, 56));
+    assertEquals(56, scrim.exclusionRadius(null, 650, 56));
+  }
+
   private float inset(float original) throws ReflectiveOperationException {
     Field side = Reflect.field(Stack.class, "side"), state = Reflect.field(Stack.class, "state");
     return NotificationStackScrim.rowInset(original, stack, side, state);
@@ -54,5 +66,9 @@ public class NotificationRowInsetTest {
   @Test @Config(qualifiers = "land")
   public void splitShadeKeepsItsOwnPadding() throws Exception {
     assertEquals(84, inset(84), 0f);
+    NotificationStackScrim scrim = new NotificationStackScrim();
+    Reflect.field(NotificationStackScrim.class, "installed").setBoolean(scrim, true);
+    stack.layout(0, 0, 3168, 1440);
+    assertEquals(56, scrim.exclusionRadius(stack, 650, 56));
   }
 }

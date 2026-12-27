@@ -74,6 +74,19 @@ public class SettingsBackupTest {
         .putExtra(Protocol.RESTORE, copy));
   }
 
+  @Test public void legacyCardPreferenceIsIgnoredWithoutLosingOtherSettings() throws Exception {
+    String json = document();
+    assertFalse(Protocol.isFeature("notification_cards"));
+    assertFalse(json.contains("notification_cards"));
+    String old = json.replace("{", "{\"notification_cards\":true,");
+    Bundle restored = parse(old);
+    assertFalse(restored.containsKey("notification_cards"));
+    assertTrue(restored.getBoolean("privacy"));
+    assertEquals("CIRCLE", restored.getString(CombinedQsSettings.LAUNCHER_SHAPE));
+    assertThrows(IOException.class, () -> parse(old.replace("{", "{\"notification_cards\":false,")));
+    assertThrows(IOException.class, () -> parse(old.replace("notification_cards\":true", "notification_cards\":123")));
+  }
+
   @Test public void rejectsInvalidBackupsBeforeOverwritingAnything() throws Exception {
     String json = document();
     for (String broken : new String[]{"{}", json + "{}", json.replace("CIRCLE", "TRIANGLE"),

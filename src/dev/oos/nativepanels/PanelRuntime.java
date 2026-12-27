@@ -237,8 +237,8 @@ final class PanelRuntime {
     SharedPreferences.Editor editor = prefs.edit();
     for (String key : Protocol.KEYS) {
       if ("ime".equals(key)) continue;
-      // These two preferences may become active after restoring the QS startup switch.
-      boolean needsGrid = Protocol.QS_CLOCK_SECONDS.equals(key) || "notification_cards".equals(key);
+      // Clock seconds may become active after restoring the QS startup switch.
+      boolean needsGrid = Protocol.QS_CLOCK_SECONDS.equals(key);
       boolean on = input.getBoolean(key);
       if (on && !needsGrid && !available(key) && !saved(key)) skipped = true;
       else editor.putBoolean(key, on);
@@ -275,7 +275,6 @@ final class PanelRuntime {
       case Protocol.LOCK_OVERFLOW -> overflow.ready;
       case Protocol.LOCK_CAPSULE_COLORS -> capsuleColors.ready;
       case Protocol.QS_CLOCK_SECONDS -> combinedQs.status == R.string.combined_selected;
-      case "notification_cards" -> combinedQs.layout.cards.isReady() && combinedQs.status == R.string.combined_selected;
       case "ime" -> imeMenu != null;
       case "internet" -> graph != null && (wifiHook || detailsHook);
       case "bluetooth" -> graph != null && detailsHook;
@@ -486,7 +485,6 @@ final class PanelRuntime {
       case Protocol.LOCK_OVERFLOW -> R.string.lock_overflow;
       case Protocol.LOCK_CAPSULE_COLORS -> R.string.lock_capsule_colors;
       case Protocol.QS_CLOCK_SECONDS -> R.string.qs_clock_seconds;
-      case "notification_cards" -> R.string.notification_cards;
       case "flashlight" -> R.string.flashlight;
       case "ime" -> R.string.ime;
       default -> R.string.unknown_panel;
@@ -566,7 +564,7 @@ final class PanelRuntime {
         + clipboard.report() + "\n" + clipboardToasts.report() + "\n" + overflow.report() + capsuleColors.report() + "\n"
         + res.getString(R.string.combined_qs) + " · " + res.getString(combinedQs.status) + "\n"
         + "QS setting: " + combinedQs.settingSource + "\n"
-        + "Notification footer: " + notificationFooter.state() + "\n"
+        + "Notification footer: " + notificationFooter.report() + "\n"
         + (combinedQs.status == R.string.combined_selected ? combinedQs.expansion.report()
             + combinedQs.layout.report() + "\n" + combinedQs.editor.report() + "\n" : "")
         + homeBattery.report() + "\n" + recordingUi.report() + "\n"

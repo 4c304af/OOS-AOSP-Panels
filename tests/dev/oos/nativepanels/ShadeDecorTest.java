@@ -343,7 +343,7 @@ public class ShadeDecorTest {
 
   @Test public void secondsChangeLiveInBothHourFormatsWithoutChangingTheDate() throws Exception {
     try (TestSystemUiReceiver system = new TestSystemUiReceiver()) {
-      system.enableCardHook();
+      system.selectCombinedQs();
       Context context = RuntimeEnvironment.getApplication();
       ShadeLayout layout = system.runtime.combinedQs.layout;
       ShadeDecor decor = new ShadeDecor(new FrameLayout(context), layout, system.runtime);

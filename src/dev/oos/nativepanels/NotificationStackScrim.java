@@ -326,7 +326,7 @@ final class NotificationStackScrim {
       int t = paintedTop - hostPos[1];
       if (t >= b || l >= r) { hide(); return; }
       Context context = panel.getContext();
-      float openRadius = 32f * context.getResources().getDisplayMetrics().density;
+      float openRadius = openRadius(panel);
       float screenRadius = screenCorner != null ? screenCorner.getInt(controller) : openRadius;
       WindowInsets insets = panel.getRootWindowInsets();
       float leftCorner = cornerAtTop(topRadius(insets, true, screenRadius), openRadius, paintedTop);
@@ -354,6 +354,32 @@ final class NotificationStackScrim {
       if (c != null) return c.getRadius();
     }
     return fallback;
+  }
+
+  private static float openRadius(View view) {
+    return 32f * view.getResources().getDisplayMetrics().density;
+  }
+
+  // FrameLayoutTouchPassthrough clips the tiles with a single radius. The ROM normally
+  // supplies 16dp here, while the notification surface opens to 32dp.
+  int exclusionRadius(View frame, int top, int original) throws IllegalAccessException {
+    if (!installed || frame == null || frame.getWidth() <= 0
+        || frame.getWidth() != frame.getRootView().getWidth() || SplitShadeChrome.landscape(frame))
+      return original;
+    int y = top;
+    if (controller != null && lastClip.get(controller) instanceof Rect clip && !clip.isEmpty()) {
+      y = clip.top;
+      if (nativeScrim != null && nativeScrim.isAttachedToWindow()) {
+        nativeScrim.getLocationInWindow(scrimPos);
+        y += scrimPos[1];
+      }
+    }
+    float radius = openRadius(frame);
+    if (y >= radius) return Math.round(radius);
+    float screen = controller != null && screenCorner != null ? screenCorner.getInt(controller) : radius;
+    WindowInsets insets = frame.getRootWindowInsets();
+    return Math.round(cornerAtTop(Math.min(topRadius(insets, true, screen),
+        topRadius(insets, false, screen)), radius, y));
   }
 
   static float cornerAtTop(float screen, float open, float y) {

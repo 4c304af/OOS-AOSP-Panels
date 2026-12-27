@@ -63,7 +63,6 @@ dev.oos.nativepanels:string/modes_settings = 0x7f0f00db
 dev.oos.nativepanels:string/modes_thread = 0x7f0f00dc
 dev.oos.nativepanels:string/network_settings = 0x7f0f0127
 dev.oos.nativepanels:string/not_tested = 0x7f0f0128
-dev.oos.nativepanels:string/notification_cards = 0x7f0f0129
 dev.oos.nativepanels:string/native_recording_unavailable = 0x7f0f011d
 dev.oos.nativepanels:string/privacy = 0x7f0f0145
 dev.oos.nativepanels:string/privacy_empty = 0x7f0f0147

@@ -170,8 +170,6 @@
     <string name="pill_test_title">测试通知 %1$d</string>
     <string name="pill_test_blocked">请先允许发送通知。</string>
     <string name="pill_test_settings">设置</string>
-    <string name="notification_cards">AOSP 通知卡片</string>
-    <string name="notification_cards_desc">调整合并模式下通知的背景、圆角和间距</string>
     <string name="bluetooth_details">原生蓝牙设备设置</string>
     <string name="bluetooth_details_desc">从设置或快速设置打开设备详情</string>
     <string name="bluetooth_scope_connecting">正在连接 LSPosed…</string>
