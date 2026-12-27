@@ -63,17 +63,25 @@ public class PanelRegressionTest {
     assertEquals(1, canvas.getSaveCount());
   }
 
-  @Test public void recordingTileUsesRoundDotAndFullAospRing() {
+  @Test @Config(qualifiers = "xxxhdpi")
+  public void recordingTileUsesRoundDotAndFullAospRing() {
     assertEquals(0x7f0700b4, R.drawable.ic_screenrecord);
     assertNotEquals(R.drawable.ic_refresh, R.drawable.ic_screenrecord);
-    var icon = CombinedTileClicks.recordingMask(RuntimeEnvironment.getApplication());
-    Bitmap pixels = Bitmap.createBitmap(240, 240, Bitmap.Config.ARGB_8888);
-    icon.setBounds(0, 0, 240, 240);
-    icon.draw(new Canvas(pixels));
-    assertEquals(255, Color.alpha(pixels.getPixel(120, 120)));
-    assertEquals(255, Color.alpha(pixels.getPixel(120, 85)));
-    assertEquals(0, Color.alpha(pixels.getPixel(85, 85))); // Outside a round dot.
-    assertEquals(255, Color.alpha(pixels.getPixel(120, 24))); // At least 19dp across.
+    String resource = CombinedTileClicks.gridDrawable("custom(dev.oos.nativepanels/.NativeRecordingTile)", 1);
+    // The test APK has no SystemUI resources, exercising the bundled AOSP fallback.
+    var icon = RecordingTileIcon.load(RuntimeEnvironment.getApplication(), resource);
+    for (int slot : new int[]{112, 128}) {
+      int mid = slot / 2;
+      Bitmap pixels = Bitmap.createBitmap(slot, slot, Bitmap.Config.ARGB_8888);
+      icon.setBounds(0, 0, slot, slot);
+      icon.draw(new Canvas(pixels));
+      assertEquals(255, Color.alpha(pixels.getPixel(mid, mid)));
+      assertEquals(255, Color.alpha(pixels.getPixel(mid, mid - 19)));
+      assertEquals(0, Color.alpha(pixels.getPixel(mid - 18, mid - 18)));
+      assertEquals(255, Color.alpha(pixels.getPixel(mid, mid - 51)));
+      assertEquals(0, Color.alpha(pixels.getPixel(mid, mid - 55)));
+      icon = icon.getConstantState().newDrawable();
+    }
   }
 
   @Test public void playerRemainsInTheUnfadedParentInBothDragDirections() {

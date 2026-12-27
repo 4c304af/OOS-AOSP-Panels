@@ -24,6 +24,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.WeakHashMap;
 
 /** Supplies the native editor with the same available tiles and artwork as the OOS editor. */
 final class CombinedEditorTiles {
@@ -43,9 +44,50 @@ final class CombinedEditorTiles {
   private XposedInterface.Invoker<?, Method> startOriginal;
   private volatile Session session;
   private volatile String status = "not installed";
+  private volatile String recorderArt = "unavailable";
   private int queries, completed, filtered, customFiltered, labels, icons;
 
   CombinedEditorTiles(PanelRuntime runtime) { this.runtime = runtime; }
+
+  // Both editor lists call this getter when Compose actually needs the icon.
+  // The provider query can time out or finish before the candidate is rendered.
+  void installRecorderArtwork() throws ReflectiveOperationException {
+    Class<?> model = runtime.type("com.android.systemui.qs.panels.ui.viewmodel.EditTileViewModel");
+    Method tileSpec = model.getMethod("getTileSpec");
+    Method name = tileSpec.getReturnType().getMethod("getSpec");
+    Method icon = model.getMethod("getIcon");
+    Method description = icon.getReturnType().getMethod("getContentDescription");
+    Constructor<?> loaded = runtime.type(icon.getReturnType().getName() + "$Loaded")
+        .getConstructor(Drawable.class, description.getReturnType());
+    Map<Object, Object> previews = new WeakHashMap<>();
+    runtime.module.hook(icon).setId("native-panels:edit-recorder-artwork")
+        .setExceptionMode(XposedInterface.ExceptionMode.PROTECTIVE).intercept(chain -> {
+          Object original = chain.proceed();
+          if (!runtime.combinedQs.layout.hasCombinedGrid()) return original;
+          Object tile = chain.getThisObject();
+          String spec = (String)name.invoke(tileSpec.invoke(tile));
+          String resource = CombinedTileClicks.recorderDrawable(spec);
+          if (resource == null) return original;
+          ShadeDecor owner = runtime.combinedQs.layout.hapticOwner();
+          if (owner == null) return original;
+          synchronized (previews) {
+            Object cached = previews.get(tile);
+            if (cached != null) return cached;
+            Drawable glyph = RecordingTileIcon.load(owner.frame.getContext(), resource);
+            if (glyph == null) {
+              recorderArt = "missing-" + resource;
+              return original;
+            }
+            Object label = original == null ? null : description.invoke(original);
+            Object preview = loaded.newInstance(glyph, label);
+            previews.put(tile, preview);
+            recorderArt = resource;
+            return preview;
+          }
+        });
+    deoptimize("com.android.systemui.qs.panels.ui.compose.infinitegrid.EditTileKt$$ExternalSyntheticLambda8", "invoke");
+    recorderArt = "ready";
+  }
 
   void install() throws ReflectiveOperationException {
     Class<?> edit = runtime.type("com.android.systemui.qs.panels.ui.viewmodel.EditModeViewModel");
@@ -161,33 +203,21 @@ final class CombinedEditorTiles {
     Constructor<?> preview = runtime.type("com.android.systemui.qs.panels.ui.viewmodel.EditTileViewModel")
         .getConstructor(spec, icon, text, text, text, icon, boolean.class, boolean.class, Set.class, category);
     Field capability = Reflect.optionalField(state, "dualTarget");
-    Method description = icon.getMethod("getContentDescription");
-    Constructor<?> resourceIcon = runtime.type(icon.getName() + "$Resource")
-        .getConstructor(int.class, description.getReturnType());
     runtime.module.hook(preview).setId("native-panels:edit-recorder-targets").intercept(chain -> {
       Session active = session;
-      if (active == null) return chain.proceed();
+      if (active == null || currentTilesList == null || capability == null
+          || !(boolean)chain.getArg(6) || (boolean)chain.getArg(7)) return chain.proceed();
       String name = (String)specName.invoke(chain.getArg(0));
-      String resource = CombinedTileClicks.recorderDrawable(name, 1);
-      if (resource == null || !active.current()) return chain.proceed();
-      Object[] args = chain.getArgs().toArray();
-      // Available tiles have no live backend. Supply the same artwork before
-      // and after Add, preserving the app badge, accessible name and tile spec.
-      try {
-        int id = active.context.getResources().getIdentifier(resource, "drawable", Protocol.TARGET);
-        if (id != 0) args[1] = resourceIcon.newInstance(id, description.invoke(args[1]));
-      } catch (ReflectiveOperationException | RuntimeException | LinkageError absent) { /* Keep the stock icon. */ }
-      if (currentTilesList != null && capability != null && (boolean)args[6] && !(boolean)args[7]
-          && CombinedTileClicks.recorderSpec(name)) {
-        for (Object backend : (List<?>)currentTilesList.invoke(active.source)) {
-          if (CombinedTileClicks.recorderBackend(name, backend.getClass().getName())
-              && name.equals(tileName.invoke(backend)) && capability.getBoolean(tileState.invoke(backend))) {
-            args[7] = true;
-            break;
-          }
+      if (!CombinedTileClicks.recorderSpec(name) || !active.current()) return chain.proceed();
+      for (Object backend : (List<?>)currentTilesList.invoke(active.source)) {
+        if (CombinedTileClicks.recorderBackend(name, backend.getClass().getName())
+            && name.equals(tileName.invoke(backend)) && capability.getBoolean(tileState.invoke(backend))) {
+          Object[] args = chain.getArgs().toArray();
+          args[7] = true;
+          return chain.proceed(args);
         }
       }
-      return chain.proceed(args);
+      return chain.proceed();
     });
     deoptimize("com.android.systemui.qs.panels.ui.viewmodel.UnloadedEditTileViewModel", "load");
   }
@@ -361,7 +391,7 @@ final class CombinedEditorTiles {
   }
 
   private void addServiceIcon(Session active, Map<String, Presentation> presentation, String spec, Object state) {
-    if (CombinedTileClicks.recorderDrawable(spec, 1) != null || !spec.endsWith(")")) return;
+    if (CombinedTileClicks.recorderDrawable(spec) != null || !spec.endsWith(")")) return;
     Context context = active.context;
     Drawable preview = null;
     CharSequence label = null;
@@ -460,7 +490,7 @@ final class CombinedEditorTiles {
   String report() {
     return "editor=" + status + " queries=" + queries + " completed=" + completed
         + " labels=" + labels + " icons=" + icons + " filtered=" + filtered
-        + " customAliases=" + customFiltered;
+        + " customAliases=" + customFiltered + " recorderArt=" + recorderArt;
   }
 
   record Presentation(Object icon, Object label) {}

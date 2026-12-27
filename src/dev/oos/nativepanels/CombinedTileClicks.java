@@ -72,45 +72,15 @@ final class CombinedTileClicks {
 
   static String gridDrawable(String spec, int state) {
     if ("rotation".equals(spec)) return rotationDrawable(state);
-    return recorderDrawable(spec, state);
+    return recorderDrawable(spec);
   }
 
-  // Use the exact Icon.Resource from ScreenRecordModule's editor config in both
-  // places. The OOS backend has its own camera glyph, including service aliases.
-  private static final String RECORD_DOT = "qs_screen_record_icon_off";
-
-  static String recorderDrawable(String spec, int state) {
+  static String recorderDrawable(String spec) {
     if ("custom(dev.oos.nativepanels/.NativeRecordingTile)".equals(spec)
         || "custom(dev.oos.nativepanels/dev.oos.nativepanels.NativeRecordingTile)".equals(spec))
-      return RECORD_DOT;
-    if (recorderSpec(spec))
-      return state == 0 ? "status_bar_qs_screenrecord_disable" : "status_bar_qs_screenrecord_full_record";
+      return RecordingTileIcon.DOT;
+    if (recorderSpec(spec)) return RecordingTileIcon.CAMERA;
     return null;
-  }
-
-  // Fallback for ROMs missing the SystemUI resource. A running host can
-  // still have the old R class while the installed module has been updated.
-  static Drawable recordingMask(Context context) {
-    Resources res = ShelfIcon.resources(context);
-    int id = res.getIdentifier("ic_screenrecord", "drawable", BuildConfig.APPLICATION_ID);
-    Drawable glyph = res.getDrawable(id, context.getTheme()).mutate();
-    // colorControlNormal can include a disabled-state alpha. QS supplies
-    // the tile tint itself, so keep the source mask fully opaque.
-    glyph.setTintList(null);
-    return glyph;
-  }
-
-  private static Method resourceIcon(PanelRuntime runtime) {
-    try {
-      return runtime.type("com.android.systemui.qs.tileimpl.QSTileImpl$ResourceIcon").getMethod("get", int.class);
-    } catch (ReflectiveOperationException | LinkageError absent) { return null; }
-  }
-
-  private static Object recorderGlyph(PanelRuntime runtime, Context context) {
-    try {
-      return runtime.type("com.android.systemui.qs.tileimpl.QSTileImpl$DrawableIcon")
-          .getConstructor(Drawable.class).newInstance(recordingMask(context));
-    } catch (ReflectiveOperationException | RuntimeException | LinkageError unavailable) { return null; }
   }
 
   static void installRotation(PanelRuntime r) throws Exception {
@@ -118,22 +88,28 @@ final class CombinedTileClicks {
     Field spec = state.getField("spec"), status = state.getField("state"), icon = state.getField("icon");
     Method copy = state.getMethod("copy");
     Method load = r.type("com.android.systemui.qs.tileimpl.QSTileImpl").getDeclaredMethod(
-        "maybeLoadResourceIcon", int.class, android.content.Context.class);
-    Method resourceIcon = resourceIcon(r);
+        "maybeLoadResourceIcon", int.class, Context.class);
+    var drawableIcon = r.type("com.android.systemui.qs.tileimpl.QSTileImpl$DrawableIcon")
+        .getConstructor(Drawable.class);
     Method mapper = r.type("com.android.systemui.qs.panels.ui.viewmodel.TileUiStateKt").getMethod("toIconProvider", state);
-    r.module.hook(mapper).setId("native-panels:rotation-icon").intercept(c -> {
+    r.module.hook(mapper).setId("native-panels:rotation-icon")
+        .setExceptionMode(io.github.libxposed.api.XposedInterface.ExceptionMode.PROTECTIVE).intercept(c -> {
       Object original = c.getArg(0);
-      String resource = gridDrawable((String)spec.get(original), status.getInt(original));
+      String name = (String)spec.get(original);
+      String resource = gridDrawable(name, status.getInt(original));
       if (resource == null) return c.proceed();
       ShadeDecor owner = r.combinedQs.layout.hapticOwner();
       if (owner == null) return c.proceed();
-      android.content.Context ctx = owner.frame.getContext();
-      int id = ctx.getResources().getIdentifier(resource, "drawable", Protocol.TARGET);
-      Object replacement = null;
-      if (id != 0) {
-        replacement = RECORD_DOT.equals(resource) && resourceIcon != null
-            ? resourceIcon.invoke(null, id) : load.invoke(null, id, ctx);
-      } else if (RECORD_DOT.equals(resource)) replacement = recorderGlyph(r, ctx);
+      Context ctx = owner.frame.getContext();
+      Object replacement;
+      if ("rotation".equals(name)) {
+        int id = ctx.getResources().getIdentifier(resource, "drawable", Protocol.TARGET);
+        if (id == 0) return c.proceed();
+        replacement = load.invoke(null, id, ctx);
+      } else {
+        Drawable glyph = RecordingTileIcon.load(ctx, resource);
+        replacement = glyph == null ? null : drawableIcon.newInstance(glyph);
+      }
       if (replacement == null) return c.proceed();
       Object forGrid = copy.invoke(original);
       icon.set(forGrid, replacement);

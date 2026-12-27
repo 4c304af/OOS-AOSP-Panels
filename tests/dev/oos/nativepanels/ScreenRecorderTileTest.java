@@ -11,14 +11,15 @@ public class ScreenRecorderTileTest {
   @Test public void gridAndEditorUseTheSystemRecorderDotAndSeparateOosCamera() {
     String nativeTile = "custom(dev.oos.nativepanels/.NativeRecordingTile)";
     assertFalse(CombinedTileClicks.recorderSpec(nativeTile));
-    assertEquals("qs_screen_record_icon_off", CombinedTileClicks.recorderDrawable(nativeTile, 1));
-    assertEquals("qs_screen_record_icon_off", CombinedTileClicks.gridDrawable(nativeTile, 1));
-    assertEquals("qs_screen_record_icon_off", CombinedTileClicks.gridDrawable(
-        "custom(dev.oos.nativepanels/dev.oos.nativepanels.NativeRecordingTile)", 2));
-    assertEquals("status_bar_qs_screenrecord_full_record", CombinedTileClicks.recorderDrawable("screenrecord", 1));
-    assertNull(CombinedTileClicks.recorderDrawable("rotation", 1));
-    assertEquals("status_bar_qs_screenrecord_full_record", CombinedTileClicks.gridDrawable("screenrecord", 2));
-    assertEquals("status_bar_qs_screenrecord_disable", CombinedTileClicks.gridDrawable("screenrecord", 0));
+    assertEquals("vd_screenrecord", CombinedTileClicks.recorderDrawable(nativeTile));
+    assertEquals("status_bar_qs_screenrecord_disable", CombinedTileClicks.recorderDrawable("screenrecord"));
+    for (int state : new int[]{0, 1, 2}) {
+      assertEquals("status_bar_qs_screenrecord_disable", CombinedTileClicks.gridDrawable("screenrecord", state));
+      assertEquals("vd_screenrecord", CombinedTileClicks.gridDrawable(nativeTile, state));
+      assertEquals("vd_screenrecord", CombinedTileClicks.gridDrawable(
+          "custom(dev.oos.nativepanels/dev.oos.nativepanels.NativeRecordingTile)", state));
+    }
+    assertNull(CombinedTileClicks.recorderDrawable("rotation"));
     assertNull(CombinedTileClicks.gridDrawable("custom(com.other/.NativeRecordingTile)", 1));
     assertNull(CombinedTileClicks.gridDrawable(null, 1));
     assertEquals("qs_auto_rotate_icon_on", CombinedTileClicks.gridDrawable("rotation", 2));
@@ -31,8 +32,8 @@ public class ScreenRecorderTileTest {
         "com.coloros.screenrecorder/.services.QuickPanelService",
         "com.coloros.screenrecorder/com.coloros.screenrecorder.services.QuickPanelService"}) {
       assertTrue(CombinedTileClicks.recorderBackend("custom(" + component + ")", SERVICE));
-      assertEquals("status_bar_qs_screenrecord_full_record",
-          CombinedTileClicks.recorderDrawable("custom(" + component + ")", 1));
+      assertEquals("status_bar_qs_screenrecord_disable",
+          CombinedTileClicks.recorderDrawable("custom(" + component + ")"));
     }
     assertFalse(CombinedTileClicks.recorderBackend("screenrecord", "com.android.systemui.qs.tiles.ScreenRecordTile"));
     assertFalse(CombinedTileClicks.recorderBackend("screenrecord", SERVICE));
