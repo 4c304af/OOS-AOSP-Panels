@@ -24,7 +24,7 @@
     <string name="channels_desc">通知を長押ししてカテゴリを管理</string>
     <string name="flashlight">ライトの明るさ</string>
     <string name="ime">AOSP 入力方法の選択</string>
-    <string name="share_sheet">AOSP 風の共有パネル（試験機能）</string>
+    <string name="share_sheet">AOSP 風の共有パネル</string>
     <string name="share_scope_requesting">LSPosed で IntentResolver の追加を許可してください。</string>
     <string name="share_scope_setup">「設定を続ける」をタップして IntentResolver をスコープに追加してください。</string>
     <string name="restart_share">共有パネルを再起動</string>
@@ -150,7 +150,7 @@
     <string name="privacy_opened">AOSP のプライバシーパネルを開きました</string>
     <string name="privacy_empty">表示できる最近の使用履歴はありません</string>
     <string name="combined_qs">AOSP クイック設定</string>
-    <string name="combined_desc">統合表示で AOSP のタイルと明るさスライダーを使用（試験機能）</string>
+    <string name="combined_desc">統合表示で AOSP のタイルと明るさスライダーを使用</string>
     <string name="qs_clock_seconds">時計に秒を表示</string>
     <string name="combined_unavailable">クイック設定の生成処理に接続できません</string>
     <string name="combined_waiting">クイック設定の生成待ち</string>

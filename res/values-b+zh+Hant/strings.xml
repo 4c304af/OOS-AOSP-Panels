@@ -23,7 +23,7 @@
     <string name="channels_desc">長按通知管理通知頻道</string>
     <string name="flashlight">手電筒亮度</string>
     <string name="ime">AOSP 輸入法選單</string>
-    <string name="share_sheet">AOSP 風格分享面板（實驗功能）</string>
+    <string name="share_sheet">AOSP 風格分享面板</string>
     <string name="share_scope_requesting">請在 LSPosed 中允許加入 IntentResolver。</string>
     <string name="share_scope_setup">點選「繼續設定」，將 IntentResolver 加入模組作用域。</string>
     <string name="restart_share">重新啟動分享面板</string>
@@ -149,7 +149,7 @@
     <string name="privacy_opened">已開啟 AOSP 隱私面板</string>
     <string name="privacy_empty">目前沒有可顯示的使用記錄</string>
     <string name="combined_qs">AOSP 快速設定</string>
-    <string name="combined_desc">在合併模式使用 AOSP 磁貼與亮度滑桿（實驗功能）</string>
+    <string name="combined_desc">在合併模式使用 AOSP 磁貼與亮度滑桿</string>
     <string name="qs_clock_seconds">時鐘顯示秒數</string>
     <string name="combined_unavailable">無法接入快速設定的建立流程</string>
     <string name="combined_waiting">等待系統建立快速設定</string>

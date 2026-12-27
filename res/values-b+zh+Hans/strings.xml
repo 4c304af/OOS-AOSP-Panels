@@ -23,7 +23,7 @@
     <string name="channels_desc">长按通知管理通知类别</string>
     <string name="flashlight">手电筒亮度</string>
     <string name="ime">原生输入法菜单</string>
-    <string name="share_sheet">原生风格分享面板（实验性）</string>
+    <string name="share_sheet">原生风格分享面板</string>
     <string name="share_scope_requesting">请在 LSPosed 中允许添加 IntentResolver。</string>
     <string name="share_scope_setup">点按“继续设置”，将 IntentResolver 加入模块作用域。</string>
     <string name="restart_share">重启分享面板</string>
@@ -149,7 +149,7 @@
     <string name="privacy_opened">已打开原生隐私面板</string>
     <string name="privacy_empty">目前没有可显示的使用记录</string>
     <string name="combined_qs">原生快速设置</string>
-    <string name="combined_desc">在合并模式下使用原生磁贴和亮度滑块（实验性）</string>
+    <string name="combined_desc">在合并模式下使用原生磁贴和亮度滑块</string>
     <string name="qs_clock_seconds">时钟显示秒数</string>
     <string name="combined_unavailable">无法接入快速设置的创建流程</string>
     <string name="combined_waiting">等待系统创建快速设置</string>

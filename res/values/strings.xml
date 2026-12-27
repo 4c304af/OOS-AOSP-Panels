@@ -26,7 +26,7 @@
     <string name="channels_desc">Long-press a notification to manage its channels</string>
     <string name="flashlight">Flashlight brightness</string>
     <string name="ime">AOSP keyboard picker</string>
-    <string name="share_sheet">AOSP-style Sharesheet (experimental)</string>
+    <string name="share_sheet">AOSP-style Sharesheet</string>
     <string name="share_scope_requesting">Approve the LSPosed request for IntentResolver.</string>
     <string name="share_scope_setup">Tap Continue setup to add IntentResolver to the module scope.</string>
     <string name="restart_share">Restart share panel</string>
@@ -152,7 +152,7 @@
     <string name="privacy_opened">Opened the AOSP privacy panel</string>
     <string name="privacy_empty">No recent access to show</string>
     <string name="combined_qs">AOSP Quick Settings</string>
-    <string name="combined_desc">AOSP tiles and brightness slider in combined mode (experimental)</string>
+    <string name="combined_desc">AOSP tiles and brightness slider in combined mode</string>
     <string name="qs_clock_seconds">Show seconds on the clock</string>
     <string name="combined_unavailable">Factory hook unavailable</string>
     <string name="combined_waiting">Waiting for the QS factory</string>
