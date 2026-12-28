@@ -127,4 +127,55 @@ public class BluetoothDetailsHookTest {
       assertFalse(hook.nativePreferenceSpacing(BluetoothDetailsHook.FRAGMENT, wrapped));
     }
   }
+
+  private static final class ResponsiveActionButtonLayout extends android.widget.LinearLayout {
+    ResponsiveActionButtonLayout(Context context) { super(context); }
+  }
+
+  @Test public void compactDetailsHidesDuplicateEmptyHeaderIconEmptySummaryAndSpacer() {
+    Context app = RuntimeEnvironment.getApplication();
+    android.widget.LinearLayout list = new android.widget.LinearLayout(app);
+
+    android.widget.LinearLayout header = new android.widget.LinearLayout(app);
+    header.setOrientation(android.widget.LinearLayout.VERTICAL);
+    header.setPadding(16, 24, 16, 16);
+    android.widget.ImageView primaryIcon = new android.widget.ImageView(app);
+    primaryIcon.setId(42);
+    primaryIcon.setImageDrawable(new android.graphics.drawable.ColorDrawable(0xff6750a4));
+    header.addView(primaryIcon, new android.widget.LinearLayout.LayoutParams(72, 72));
+    android.widget.FrameLayout titleRow = new android.widget.FrameLayout(app);
+    android.widget.LinearLayout.LayoutParams titleLp = new android.widget.LinearLayout.LayoutParams(-1, -2);
+    titleLp.topMargin = 16;
+    header.addView(titleRow, titleLp);
+    android.widget.TextView summary = new android.widget.TextView(app);
+    summary.setText("");
+    header.addView(summary);
+    android.widget.ImageView duplicateEmptyIcon = new android.widget.ImageView(app);
+    duplicateEmptyIcon.setId(42);
+    header.addView(duplicateEmptyIcon, new android.widget.LinearLayout.LayoutParams(72, 72));
+    BluetoothDetailsHook.compactEntityHeader(header, 4, 6, 60);
+
+    assertEquals(4, header.getPaddingTop());
+    assertEquals(4, header.getPaddingBottom());
+    assertEquals(60, primaryIcon.getLayoutParams().width);
+    assertEquals(6, titleLp.topMargin);
+    assertEquals(android.view.View.GONE, summary.getVisibility());
+    assertEquals(android.view.View.GONE, duplicateEmptyIcon.getVisibility());
+
+    android.widget.Space spacer = new android.widget.Space(app);
+    list.addView(spacer, new android.widget.LinearLayout.LayoutParams(-1, 16));
+    ResponsiveActionButtonLayout buttons = new ResponsiveActionButtonLayout(app);
+    buttons.setPadding(8, 12, 8, 12);
+    android.widget.LinearLayout.LayoutParams btnLp = new android.widget.LinearLayout.LayoutParams(-1, -2);
+    btnLp.topMargin = 16;
+    btnLp.bottomMargin = 16;
+    list.addView(buttons, btnLp);
+    BluetoothDetailsHook.compactDetailsList(list);
+
+    assertEquals(0, spacer.getLayoutParams().height);
+    assertEquals(4, btnLp.topMargin);
+    assertEquals(8, btnLp.bottomMargin);
+    assertEquals(0, buttons.getPaddingTop());
+    assertEquals(0, buttons.getPaddingBottom());
+  }
 }

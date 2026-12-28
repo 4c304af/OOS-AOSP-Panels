@@ -5,6 +5,9 @@ import android.content.Intent;
 import android.view.View;
 import io.github.libxposed.api.XposedInterface;
 import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
+import java.util.ArrayList;
+import java.util.List;
 
 /** Redirect the OEM Bluetooth list's device gear while retaining its normal activity launch. */
 final class WirelessBluetoothDetailsHook {
@@ -17,24 +20,43 @@ final class WirelessBluetoothDetailsHook {
   }
 
   void install() throws ReflectiveOperationException {
-    // Raw DEX names in Wireless Settings 17.5.18. The gear constructs the exact
-    // SubSettingsExt + device-profile fragment intent before calling this helper.
+    // R8 renames the static (Context, Intent) launch helper across Wireless Settings
+    // builds (e.g. V in 17.5.17, Q in 17.5.18). Hook all matching helpers on utils.f
+    // and guard strictly on BluetoothDetailsIntents.isWirelessDetails(original).
     Class<?> utility = Class.forName("com.oplus.wirelesssettings.utils.f", false, loader);
-    Method launch = utility.getDeclaredMethod("Q", Context.class, Intent.class);
-    module.hook(launch).setId("native-panels:wireless-bluetooth-details")
-        .setExceptionMode(XposedInterface.ExceptionMode.PROTECTIVE).intercept(chain -> {
-          Intent original = (Intent)chain.getArg(1);
-          if (!BluetoothDetailsIntents.isWirelessDetails(original)) return chain.proceed();
-          Context context = (Context)chain.getArg(0);
-          if (context == null) return chain.proceed();
-          Intent target = BluetoothDetailsIntents.fromWireless(context, original,
-              BluetoothDetailsSettings.readEnabled(module, context));
-          return target == original ? chain.proceed() : chain.proceed(new Object[]{context, target});
-        });
-    module.deoptimize(launch);
+    List<Method> launches = launchMethods(utility);
+    if (launches.isEmpty()) throw new NoSuchMethodException("No static (Context, Intent) helper on " + utility.getName());
+    for (Method launch : launches) {
+      module.hook(launch).setId("native-panels:wireless-bluetooth-details-" + launch.getName())
+          .setExceptionMode(XposedInterface.ExceptionMode.PROTECTIVE).intercept(chain -> {
+            Intent original = (Intent)chain.getArg(1);
+            if (!BluetoothDetailsIntents.isWirelessDetails(original)) return chain.proceed();
+            Context context = (Context)chain.getArg(0);
+            if (context == null) return chain.proceed();
+            Intent target = BluetoothDetailsIntents.fromWireless(context, original,
+                BluetoothDetailsSettings.readEnabled(module, context));
+            return target == original ? chain.proceed() : chain.proceed(new Object[]{context, target});
+          });
+      module.deoptimize(launch);
+    }
     // R8 shares this listener with other buttons. Only its device-profile branch
     // reaches the guarded helper above; the other cases retain their own behavior.
-    Class<?> gearListener = Class.forName("androidx.appcompat.app.e", false, loader);
-    module.deoptimize(gearListener.getDeclaredMethod("onClick", View.class));
+    try {
+      Class<?> gearListener = Class.forName("androidx.appcompat.app.e", false, loader);
+      module.deoptimize(gearListener.getDeclaredMethod("onClick", View.class));
+    } catch (ReflectiveOperationException ignored) { /* Helper hooks remain active. */ }
+  }
+
+  static List<Method> launchMethods(Class<?> utility) {
+    List<Method> matches = new ArrayList<>();
+    for (Method method : utility.getDeclaredMethods()) {
+      if (!Modifier.isStatic(method.getModifiers())) continue;
+      Class<?>[] params = method.getParameterTypes();
+      if (params.length == 2 && params[0] == Context.class && params[1] == Intent.class
+          && (method.getReturnType() == boolean.class || method.getReturnType() == void.class)) {
+        matches.add(method);
+      }
+    }
+    return matches;
   }
 }

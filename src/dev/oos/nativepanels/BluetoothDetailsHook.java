@@ -8,8 +8,14 @@ import android.content.Intent;
 import android.content.res.Resources;
 import android.os.Build;
 import android.os.Bundle;
+import android.text.TextUtils;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowInsets;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.Space;
+import android.widget.TextView;
 import io.github.libxposed.api.XposedInterface;
 import java.lang.ref.WeakReference;
 import java.lang.reflect.Executable;
@@ -175,6 +181,7 @@ final class BluetoothDetailsHook {
             } catch (ReflectiveOperationException | RuntimeException unavailable) { return -1; }
           });
           bottomPadding.put(activity, new WeakReference<>(padding));
+          if (list instanceof ViewGroup recycler) installCompactLayout(recycler);
           return result;
         });
     module.hook(destroyed).setId("native-panels:bluetooth-details-scroll-end-release")
@@ -219,6 +226,122 @@ final class BluetoothDetailsHook {
     WeakReference<BluetoothDetailsBottomPadding> reference = bottomPadding.remove(activity);
     BluetoothDetailsBottomPadding padding = reference == null ? null : reference.get();
     if (padding != null) padding.dispose();
+  }
+
+  private static void installCompactLayout(ViewGroup list) {
+    Runnable compact = () -> compactDetailsList(list);
+    list.post(compact);
+    list.setOnHierarchyChangeListener(new ViewGroup.OnHierarchyChangeListener() {
+      @Override public void onChildViewAdded(View parent, View child) {
+        compactDetailsItem(child);
+        child.post(() -> compactDetailsItem(child));
+      }
+      @Override public void onChildViewRemoved(View parent, View child) { }
+    });
+  }
+
+  static void compactDetailsList(ViewGroup list) {
+    for (int i = 0; i < list.getChildCount(); i++) compactDetailsItem(list.getChildAt(i));
+  }
+
+  static void compactDetailsItem(View item) {
+    if (item == null) return;
+    float density = item.getResources().getDisplayMetrics().density;
+    int dp4 = Math.round(4f * density);
+    int dp6 = Math.round(6f * density);
+    int dp8 = Math.round(8f * density);
+    int dp60 = Math.round(60f * density);
+    if (item instanceof Space || (item instanceof ViewGroup vg && vg.getChildCount() == 0
+        && item.getLayoutParams() != null && item.getLayoutParams().height > 0
+        && item.getLayoutParams().height <= Math.round(24f * density))) {
+      ViewGroup.LayoutParams lp = item.getLayoutParams();
+      if (lp != null && lp.height != 0) {
+        lp.height = 0;
+        item.setLayoutParams(lp);
+      }
+      return;
+    }
+    View header = findByEntryName(item, "entity_header");
+    if (header instanceof LinearLayout container) {
+      compactEntityHeader(container, dp4, dp6, dp60);
+    }
+    View buttons = findByClassName(item, "ResponsiveActionButtonLayout");
+    if (buttons != null) {
+      if (buttons.getLayoutParams() instanceof ViewGroup.MarginLayoutParams lp) {
+        if (lp.topMargin != dp4 || lp.bottomMargin != dp8) {
+          lp.topMargin = dp4;
+          lp.bottomMargin = dp8;
+          buttons.setLayoutParams(lp);
+        }
+      }
+      if (buttons.getPaddingTop() != 0 || buttons.getPaddingBottom() != 0) {
+        buttons.setPadding(buttons.getPaddingLeft(), 0, buttons.getPaddingRight(), 0);
+      }
+    }
+  }
+
+  static void compactEntityHeader(LinearLayout header, int dp4, int dp6, int dp60) {
+    if (header.getPaddingTop() != dp4 || header.getPaddingBottom() != dp4) {
+      header.setPadding(header.getPaddingLeft(), dp4, header.getPaddingRight(), dp4);
+    }
+    int primaryIconId = View.NO_ID;
+    boolean seenPrimaryIcon = false;
+    for (int i = 0; i < header.getChildCount(); i++) {
+      View child = header.getChildAt(i);
+      String entry = entryName(child);
+      boolean isIcon = "bt_header_icon".equals(entry)
+          || (child instanceof ImageView && (primaryIconId == View.NO_ID || child.getId() == primaryIconId));
+      if (isIcon && child instanceof ImageView icon) {
+        if (!seenPrimaryIcon) {
+          seenPrimaryIcon = true;
+          primaryIconId = icon.getId();
+          ViewGroup.LayoutParams lp = icon.getLayoutParams();
+          if (lp != null && (lp.width > dp60 || lp.height > dp60)) {
+            lp.width = dp60;
+            lp.height = dp60;
+            icon.setLayoutParams(lp);
+          }
+        } else if (icon.getDrawable() == null) {
+          // Settings.apk duplicates an empty bt_header_icon at the bottom of general_bt_entity_header.
+          icon.setVisibility(View.GONE);
+        }
+      } else if (("bt_header_connection_summary".equals(entry) || child instanceof TextView)
+          && child instanceof TextView summary) {
+        summary.setVisibility(TextUtils.isEmpty(summary.getText()) ? View.GONE : View.VISIBLE);
+      } else if (child instanceof ViewGroup && child.getLayoutParams() instanceof ViewGroup.MarginLayoutParams lp
+          && lp.topMargin > dp6) {
+        lp.topMargin = dp6;
+        child.setLayoutParams(lp);
+      }
+    }
+  }
+
+  private static View findByEntryName(View view, String target) {
+    if (target.equals(entryName(view))) return view;
+    if (view instanceof ViewGroup group) {
+      for (int i = 0; i < group.getChildCount(); i++) {
+        View found = findByEntryName(group.getChildAt(i), target);
+        if (found != null) return found;
+      }
+    }
+    return null;
+  }
+
+  private static View findByClassName(View view, String simpleName) {
+    if (simpleName.equals(view.getClass().getSimpleName())) return view;
+    if (view instanceof ViewGroup group) {
+      for (int i = 0; i < group.getChildCount(); i++) {
+        View found = findByClassName(group.getChildAt(i), simpleName);
+        if (found != null) return found;
+      }
+    }
+    return null;
+  }
+
+  private static String entryName(View view) {
+    if (view.getId() <= 0) return "";
+    try { return view.getResources().getResourceEntryName(view.getId()); }
+    catch (Resources.NotFoundException ignored) { return ""; }
   }
 
   private void prepare(Activity activity) {
